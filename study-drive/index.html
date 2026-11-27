@@ -108,15 +108,15 @@ details details{background:rgba(0,0,0,.2)}
 .quest.done{border-color:var(--green);background:rgba(0,166,81,.15)}
 
 /* QUESTION */
-#qwrap{position:fixed;inset:0;z-index:20;display:flex;align-items:flex-end;justify-content:center;padding:0 12px 18px;background:linear-gradient(0deg,rgba(0,0,0,.55),rgba(0,0,0,0) 65%)}
+#qwrap{position:fixed;inset:0;z-index:20;display:flex;align-items:stretch;justify-content:stretch;padding:0;background:radial-gradient(circle at 50% 30%,rgba(20,40,60,.92),rgba(8,10,18,.97));backdrop-filter:blur(8px)}
 #qwrap[hidden]{display:none}
-#qcard{width:min(760px,100%);padding:18px 20px;animation:pop .28s cubic-bezier(.2,1.4,.4,1)}
+#qcard{width:100%;height:100%;border-radius:0;border:0;padding:max(24px,4vh) max(20px,calc((100vw - 900px)/2));overflow:auto;display:flex;flex-direction:column;justify-content:center;animation:pop .28s cubic-bezier(.2,1.4,.4,1)}
 @keyframes pop{from{transform:translateY(40px) scale(.94);opacity:0}}
 #qcard .meta{display:flex;gap:8px;align-items:center;margin-bottom:8px;font-size:13px}
-#qcard .prompt{font-size:20px;font-weight:700;margin:6px 0 14px;white-space:pre-wrap}
+#qcard .prompt{font-size:clamp(22px,3.4vw,34px);font-weight:700;margin:6px 0 14px;white-space:pre-wrap}
 .opts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 @media(max-width:640px){.opts{grid-template-columns:1fr}}
-.opt{text-align:left;padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.1);border:2px solid transparent;font-size:16px;display:flex;gap:10px;align-items:center;transition:.12s}
+.opt{text-align:left;padding:18px 18px;border-radius:16px;background:rgba(255,255,255,.1);border:2px solid transparent;font-size:clamp(16px,2vw,21px);display:flex;gap:10px;align-items:center;transition:.12s}
 .opt:hover:not(:disabled){background:rgba(255,255,255,.2);transform:translateY(-2px)}
 .opt kbd{background:rgba(0,0,0,.4);border-radius:7px;padding:1px 8px;font-size:12px;font-family:inherit;color:var(--gold)}
 .opt.ok{background:rgba(0,166,81,.45);border-color:#2bd26f;animation:bump .4s}
