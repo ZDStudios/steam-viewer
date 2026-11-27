@@ -1,0 +1,1405 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Corsa Studio – Study. Drive. Win.</title>
+<meta name="description" content="Drop in your notes, get questions, a study sheet and a study guide, then answer questions while driving Alfa Romeos through 3D Italy.">
+<style>
+:root{
+  --green:#00a651;--red:#e63946;--gold:#ffcf4a;--ink:#f6f3ea;--mut:#b8b4a6;
+  --glass:rgba(14,18,28,.66);--line:rgba(255,255,255,.14);
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:#1a1d27;color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+canvas#gl,canvas#fx{position:fixed;inset:0;width:100%;height:100%;display:block}
+canvas#fx{pointer-events:none;z-index:30}
+h1,h2,h3{margin:0 0 .4em;letter-spacing:.2px}
+h2{font-size:22px}h3{font-size:16px;color:var(--gold)}
+button{font:inherit;color:inherit;cursor:pointer}
+.glass{background:var(--glass);backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2);border:1px solid var(--line);border-radius:18px;box-shadow:0 10px 40px rgba(0,0,0,.35)}
+.muted{color:var(--mut)}
+.btn{background:rgba(255,255,255,.1);border:1px solid var(--line);border-radius:12px;padding:8px 14px;transition:.15s}
+.btn:hover{background:rgba(255,255,255,.2);transform:translateY(-1px)}
+.btn.go{background:linear-gradient(135deg,#00a651,#2bd26f);border:0;font-weight:800;color:#04210f;box-shadow:0 6px 20px rgba(0,166,81,.45)}
+.btn.red{background:linear-gradient(135deg,#e63946,#ff6a5a);border:0;font-weight:700;color:#fff}
+.btn.gold{background:linear-gradient(135deg,#ffcf4a,#ffa51f);border:0;font-weight:800;color:#3a2500}
+.btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
+.btn.big{padding:14px 18px;font-size:17px;width:100%}
+.row{display:flex;gap:8px;align-items:center}.row.wrap{flex-wrap:wrap}
+input[type=text],textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);color:var(--ink);border-radius:12px;padding:10px 12px;font:inherit;outline:none}
+input:focus,textarea:focus{border-color:var(--gold)}
+textarea{min-height:130px;resize:vertical}
+
+/* HUD */
+#hud{position:fixed;inset:0;pointer-events:none;z-index:10}
+#hud>*{pointer-events:auto}
+.pill{position:absolute;display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;font-weight:800}
+#cash{top:14px;left:14px;font-size:20px;color:#b9ffd1}
+#lvl{top:14px;left:176px;gap:10px;font-size:14px;min-width:130px}
+#lvl .bar{flex:1;height:8px;background:rgba(255,255,255,.18);border-radius:9px;overflow:hidden;min-width:60px}
+#lvl .bar i{display:block;height:100%;background:linear-gradient(90deg,#ffcf4a,#ff7a3d);width:0}
+#streak{top:14px;left:340px;font-size:14px}
+#combo{top:62px;left:14px;font-size:22px;color:var(--gold);opacity:0;transform:scale(.8);transition:.2s}
+#combo.on{opacity:1;transform:scale(1)}
+#topr{position:absolute;top:14px;right:14px;display:flex;gap:8px}
+#zone{position:absolute;top:70px;left:50%;transform:translateX(-50%) translateY(-20px);opacity:0;text-align:center;transition:.6s;pointer-events:none!important}
+#zone.on{opacity:1;transform:translateX(-50%) translateY(0)}
+#zone b{display:block;font-size:30px;letter-spacing:2px;text-shadow:0 3px 14px rgba(0,0,0,.6)}
+#zone span{display:block;font-size:13px;letter-spacing:4px;color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.6)}
+#zone i{display:block;height:4px;width:140px;margin:6px auto 0;background:linear-gradient(90deg,#00a651 33%,#fff 33% 66%,#e63946 66%);border-radius:4px}
+#qtimer{position:absolute;bottom:22px;left:50%;transform:translateX(-50%);width:min(440px,70vw);padding:10px 16px;text-align:center}
+#qtimer .lab{display:flex;justify-content:space-between;font-weight:800;font-size:13px;margin-bottom:6px}
+#qtimer .bar{height:12px;background:rgba(255,255,255,.18);border-radius:9px;overflow:hidden}
+#qtimer .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#00a651,#ffcf4a,#e63946)}
+#speedo{position:absolute;bottom:22px;left:18px;padding:10px 18px;border-radius:18px}
+#speedo b{font-size:38px;line-height:1;font-variant-numeric:tabular-nums}
+#speedo small{display:block;color:var(--mut);font-size:12px}
+#touch{position:absolute;bottom:22px;right:18px;display:none;gap:10px}
+#touch button{width:74px;height:74px;border-radius:50%;font-size:30px}
+@media (pointer:coarse){#touch.on{display:flex}}
+#speedfx{position:fixed;inset:0;pointer-events:none;z-index:5;opacity:0;transition:opacity .25s;background:repeating-conic-gradient(from 0deg at 50% 55%,rgba(255,255,255,.0) 0 3deg,rgba(255,255,255,.22) 3.4deg 3.8deg,rgba(255,255,255,0) 4.2deg 9deg);-webkit-mask:radial-gradient(circle at 50% 55%,transparent 35%,#000 85%);mask:radial-gradient(circle at 50% 55%,transparent 35%,#000 85%)}
+#speedfx.on{opacity:.8}
+
+/* HUB */
+#hub{position:fixed;inset:0;z-index:12;display:flex;pointer-events:none}
+#hub>*{pointer-events:auto}
+#nav{margin:76px 0 14px 14px;display:flex;flex-direction:column;gap:8px;width:92px}
+#nav button{background:var(--glass);backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:16px;padding:10px 4px;font-weight:700;font-size:12px;display:flex;flex-direction:column;align-items:center;gap:2px;transition:.15s}
+#nav button span{font-size:24px}
+#nav button.on{background:linear-gradient(135deg,rgba(255,207,74,.35),rgba(255,122,61,.3));border-color:var(--gold)}
+#nav button:hover{transform:translateX(3px)}
+#nav .drive{margin-top:auto;background:linear-gradient(135deg,#00a651,#2bd26f);color:#04210f;border:0;font-size:14px;box-shadow:0 6px 24px rgba(0,166,81,.5);animation:pulse 1.6s infinite}
+@keyframes pulse{50%{transform:scale(1.05)}}
+#panel{margin:76px 14px 14px auto;width:min(560px,calc(100vw - 130px));padding:18px;overflow:auto;max-height:calc(100vh - 90px)}
+#panel::-webkit-scrollbar{width:8px}#panel::-webkit-scrollbar-thumb{background:rgba(255,255,255,.2);border-radius:8px}
+.tip{background:rgba(255,207,74,.12);border:1px dashed rgba(255,207,74,.5);border-radius:12px;padding:10px 12px;margin:0 0 12px;font-size:14px}
+.drop{display:block;border:2px dashed var(--line);border-radius:14px;padding:16px;text-align:center;margin:10px 0;cursor:pointer;transition:.15s}
+.drop:hover,.drop.over{border-color:var(--gold);background:rgba(255,207,74,.08)}
+.drop input{display:none}
+.mat{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:12px;margin:6px 0;background:rgba(255,255,255,.05)}
+.mat b{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mat small{color:var(--mut)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chip{background:rgba(255,255,255,.1);border:1px solid var(--line);padding:3px 10px;border-radius:999px;font-size:13px}
+.chip.g{background:rgba(0,166,81,.25)}.chip.r{background:rgba(230,57,70,.25)}.chip.y{background:rgba(255,207,74,.22)}
+.card{background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:10px 0}
+dl{margin:0}dt{font-weight:800;color:#fff;margin-top:8px}dd{margin:2px 0 0;color:#dcd8c9}
+ol,ul{margin:6px 0;padding-left:20px}li{margin:4px 0}
+.flips{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+.flip{min-height:84px;background:linear-gradient(135deg,rgba(0,166,81,.25),rgba(0,0,0,.2));border:1px solid var(--line);border-radius:12px;padding:10px;cursor:pointer;font-size:14px;position:relative}
+.flip .a{display:none;color:var(--gold);font-weight:700}
+.flip.show .a{display:block}.flip.show .q{display:none}
+.flip:after{content:"tap to flip";position:absolute;right:8px;bottom:4px;font-size:10px;color:var(--mut)}
+details{border:1px solid var(--line);border-radius:12px;margin:8px 0;background:rgba(255,255,255,.05)}
+summary{padding:10px 12px;cursor:pointer;font-weight:800}
+details>div{padding:0 14px 12px}
+details details{background:rgba(0,0,0,.2)}
+.car{display:grid;grid-template-columns:1fr auto;gap:8px;padding:12px;border:1px solid var(--line);border-radius:14px;margin:8px 0;background:rgba(255,255,255,.05);cursor:pointer;transition:.15s}
+.car:hover{border-color:var(--gold)}
+.car.sel{border-color:var(--gold);background:rgba(255,207,74,.12)}
+.car .st{display:grid;grid-template-columns:auto 1fr;gap:2px 8px;font-size:12px;margin-top:6px;color:var(--mut);align-items:center}
+.car .st i{display:block;height:6px;border-radius:5px;background:linear-gradient(90deg,#00a651,#ffcf4a)}
+.car .tag{font-size:12px;color:var(--gold);font-weight:800}
+.quest{padding:10px 12px;border:1px solid var(--line);border-radius:14px;margin:8px 0;background:rgba(255,255,255,.05)}
+.quest .bar{height:9px;background:rgba(255,255,255,.15);border-radius:6px;overflow:hidden;margin:8px 0}
+.quest .bar i{display:block;height:100%;background:linear-gradient(90deg,#00a651,#2bd26f)}
+.quest.done{border-color:var(--green);background:rgba(0,166,81,.15)}
+
+/* QUESTION */
+#qwrap{position:fixed;inset:0;z-index:20;display:flex;align-items:flex-end;justify-content:center;padding:0 12px 18px;background:linear-gradient(0deg,rgba(0,0,0,.55),rgba(0,0,0,0) 65%)}
+#qwrap[hidden]{display:none}
+#qcard{width:min(760px,100%);padding:18px 20px;animation:pop .28s cubic-bezier(.2,1.4,.4,1)}
+@keyframes pop{from{transform:translateY(40px) scale(.94);opacity:0}}
+#qcard .meta{display:flex;gap:8px;align-items:center;margin-bottom:8px;font-size:13px}
+#qcard .prompt{font-size:20px;font-weight:700;margin:6px 0 14px;white-space:pre-wrap}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:640px){.opts{grid-template-columns:1fr}}
+.opt{text-align:left;padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.1);border:2px solid transparent;font-size:16px;display:flex;gap:10px;align-items:center;transition:.12s}
+.opt:hover:not(:disabled){background:rgba(255,255,255,.2);transform:translateY(-2px)}
+.opt kbd{background:rgba(0,0,0,.4);border-radius:7px;padding:1px 8px;font-size:12px;font-family:inherit;color:var(--gold)}
+.opt.ok{background:rgba(0,166,81,.45);border-color:#2bd26f;animation:bump .4s}
+.opt.bad{background:rgba(230,57,70,.45);border-color:var(--red);animation:shake .4s}
+@keyframes bump{50%{transform:scale(1.04)}}
+@keyframes shake{25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
+.fb{margin-top:12px;padding:12px 14px;border-radius:14px;font-size:15px}
+.fb.ok{background:rgba(0,166,81,.25)}.fb.bad{background:rgba(230,57,70,.25)}
+.fb b.big{font-size:20px;display:block}
+.tf{grid-template-columns:1fr 1fr}
+
+#toasts{position:fixed;top:78px;left:50%;transform:translateX(-50%);z-index:40;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none}
+.toast{padding:10px 18px;border-radius:14px;font-weight:800;animation:toast 3.2s forwards;text-align:center}
+@keyframes toast{0%{transform:translateY(-20px) scale(.9);opacity:0}8%{transform:none;opacity:1}85%{opacity:1}100%{opacity:0;transform:translateY(-10px)}}
+.float{position:fixed;z-index:35;font-weight:900;font-size:26px;color:#b9ffd1;text-shadow:0 3px 12px rgba(0,0,0,.7);pointer-events:none;animation:rise 1.3s forwards}
+.float.s{font-size:16px;color:var(--gold)}
+@keyframes rise{to{transform:translateY(-90px);opacity:0}}
+#modal{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px}
+#modal[hidden]{display:none}
+#modal .box{max-width:440px;width:100%;padding:26px;text-align:center;animation:pop .3s}
+#modal .box .em{font-size:54px}
+.hide{display:none!important}
+.spin{display:inline-block;animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+@media(max-width:820px){
+  #hub{flex-direction:column;justify-content:flex-end}
+  #nav{flex-direction:row;margin:0 8px 8px;width:auto;order:2;overflow-x:auto}
+  #nav button{flex:1;min-width:62px;padding:6px 2px;font-size:11px}
+  #nav .drive{margin:0 0 0 auto}
+  #panel{margin:0 8px 8px;width:auto;max-height:56vh;order:1}
+  #lvl{left:150px}#streak{display:none}
+  #cash{font-size:17px}
+}
+@media print{
+  html,body{height:auto;overflow:visible;background:#fff;color:#000}
+  #gl,#fx,#hud,#nav,#toasts,#speedfx,#qwrap,.noprint{display:none!important}
+  #hub{position:static;display:block}
+  #panel{position:static;width:auto;max-height:none;margin:0;background:#fff;color:#000;border:0;box-shadow:none;backdrop-filter:none}
+  .card,details{background:#fff;border-color:#bbb}dt,dd,h3{color:#000}
+  details>*{display:block}
+}
+</style>
+<script type="importmap">
+{"imports":{
+ "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+ "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+}}
+</script>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<canvas id="fx"></canvas>
+<div id="speedfx"></div>
+
+<div id="hud">
+  <div class="pill glass" id="cash">💵 <span id="cashv">$0</span></div>
+  <div class="pill glass" id="lvl">Lv <span id="lvlv">1</span><div class="bar"><i id="xpbar"></i></div></div>
+  <div class="pill glass" id="streak">🔥 <span id="streakv">1</span>-day streak</div>
+  <div class="pill glass" id="combo">⚡ x<span id="combov">0</span> combo</div>
+  <div id="topr">
+    <button class="btn glass" id="mute" title="Sound">🔊</button>
+    <button class="btn glass hide" id="pit">🏁 Pit stop</button>
+  </div>
+  <div id="zone"><span id="zsub"></span><b id="zname"></b><i></i></div>
+  <div class="glass hide" id="qtimer"><div class="lab"><span>🧠 1K to next question</span><span id="qsec">15s</span></div><div class="bar"><i id="qbar"></i></div></div>
+  <div class="glass hide" id="speedo"><b id="spd">0</b> km/h<small id="carname"></small></div>
+  <div id="touch"><button class="btn glass" id="tl">◀</button><button class="btn glass" id="tr">▶</button></div>
+</div>
+
+<div id="hub">
+  <nav id="nav">
+    <button data-tab="study"><span>📚</span>Study</button>
+    <button data-tab="sheet"><span>📝</span>Sheet</button>
+    <button data-tab="guide"><span>📖</span>Guide</button>
+    <button data-tab="garage"><span>🏎️</span>Garage</button>
+    <button data-tab="quests"><span>🎯</span>Quests</button>
+    <button class="drive" id="driveBtn"><span>🏁</span>DRIVE</button>
+  </nav>
+  <section id="panel" class="glass"></section>
+</div>
+
+<div id="qwrap" hidden><div id="qcard" class="glass"></div></div>
+<div id="toasts"></div>
+<div id="modal" hidden></div>
+
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+/* =====================================================================
+   Helpers
+===================================================================== */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const rng = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const money = n => '$' + Math.round(n).toLocaleString('en-US');
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const sample = (a, n) => shuffle(a).slice(0, n);
+const hash = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
+const today = () => new Date().toISOString().slice(0, 10);
+const dayNum = d => Math.floor(new Date(d + 'T00:00:00Z').getTime() / 864e5);
+
+/* =====================================================================
+   Save data
+===================================================================== */
+const SAVE_KEY = 'corsa-studio-v1';
+const DEFAULTS = () => ({
+  cash: 500, xp: 0, owned: ['giulietta'], car: 'giulietta',
+  streakDays: 0, lastDay: '', bestCombo: 0, answered: 0, correct: 0, km: 0, coins: 0,
+  mats: [], reviewed: { sheet: '', guide: '' }, missed: {},
+  quests: null, tiers: {}, mute: false
+});
+let G = DEFAULTS();
+try { const raw = JSON.parse(localStorage.getItem(SAVE_KEY)); if (raw) G = Object.assign(DEFAULTS(), raw); } catch (e) { }
+let saveT = 0;
+const save = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(G)); } catch (e) { } }, 250); };
+
+/* =====================================================================
+   Audio (all synthesized, no files)
+===================================================================== */
+const Sfx = (() => {
+  let ctx, master, eng, engGain, lp;
+  function init() {
+    if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
+    try {
+      ctx = new (window.AudioContext || window.webkitAudioContext)();
+      master = ctx.createGain(); master.gain.value = .55; master.connect(ctx.destination);
+      eng = ctx.createOscillator(); eng.type = 'sawtooth';
+      lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 400;
+      engGain = ctx.createGain(); engGain.gain.value = 0;
+      eng.connect(lp); lp.connect(engGain); engGain.connect(master); eng.start();
+    } catch (e) { ctx = null; }
+  }
+  function tone(f, d = .15, type = 'sine', v = .2, delay = 0, slide = 0) {
+    if (!ctx || G.mute) return;
+    const t = ctx.currentTime + delay, o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, t);
+    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, f * slide), t + d);
+    g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d);
+    o.connect(g); g.connect(master); o.start(t); o.stop(t + d + .03);
+  }
+  return {
+    init,
+    engine(speed, driving) {
+      if (!ctx) return;
+      const t = ctx.currentTime;
+      eng.frequency.setTargetAtTime(48 + speed * 1.9, t, .08);
+      lp.frequency.setTargetAtTime(260 + speed * 9, t, .1);
+      engGain.gain.setTargetAtTime(!G.mute && driving ? .035 + Math.min(speed, 100) / 100 * .05 : 0, t, .25);
+    },
+    ding(combo = 0) {
+      const b = 523.25 * Math.pow(2, Math.min(combo, 12) / 12);
+      tone(b, .14, 'triangle', .22); tone(b * 1.25, .14, 'triangle', .22, .08); tone(b * 1.5, .28, 'triangle', .24, .16);
+    },
+    coin() { tone(988, .07, 'square', .07); tone(1319, .16, 'square', .07, .06); },
+    wrong() { tone(180, .35, 'sawtooth', .2, 0, .5); tone(120, .35, 'sawtooth', .2, .12, .5); },
+    level() { [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, .22, 'triangle', .22, i * .09)); },
+    buy() { [392, 523, 659, 784].forEach((f, i) => tone(f, .18, 'square', .1, i * .07)); tone(1047, .4, 'triangle', .2, .3); },
+    click() { tone(660, .05, 'triangle', .1); },
+    crate() { for (let i = 0; i < 8; i++) tone(400 + i * 90, .09, 'square', .08, i * .06); tone(1568, .5, 'triangle', .25, .55); },
+    boost() { tone(200, .5, 'sawtooth', .12, 0, 4); }
+  };
+})();
+
+/* =====================================================================
+   STUDY ENGINE – turns notes into questions / sheet / guide (runs offline)
+===================================================================== */
+const STOP = new Set(('a an the and or but if then than that this these those of to in on at by for with from as is are was were be been being it its into over under about after before during between through can could may might will would should shall do does did have has had not no nor so such also very more most other some any each both which who whom whose what when where why how their there they them he she his her you your we our i while however because since until although whereas many much several one two three first second often usually generally typically called known').split(' '));
+const BAD_START = new Set('it this that these those they there he she we you i his her their its which who what when where however also then thus therefore'.split(' '));
+const wc = s => (s.match(/\S+/g) || []).length;
+
+function splitSentences(p) {
+  const t = p.replace(/\b(Mr|Mrs|Ms|Dr|Prof|Sr|Jr|St|vs|etc|approx|Fig|No|Inc|Ltd|ca|c)\.(?=\s)/g, '$1§')
+    .replace(/\b([A-Z])\.(?=\s?[A-Z])/g, '$1§').replace(/\be\.g\./gi, 'e§g§').replace(/\bi\.e\./gi, 'i§e§');
+  return t.split(/(?<=[.!?])["”)]?\s+(?=["“(]?[A-Z0-9])/).map(s => s.replace(/§/g, '.').trim()).filter(s => s.length > 1);
+}
+
+function parseMaterial(raw) {
+  const lines = raw.replace(/\r/g, '').replace(/[ \t]+/g, ' ').split('\n');
+  const sections = []; let cur = { title: 'Overview', sents: [] }, buf = [];
+  const flush = () => { if (buf.length) { splitSentences(buf.join(' ')).forEach(s => cur.sents.push(s)); buf = []; } };
+  const pushSec = () => { flush(); if (cur.sents.length) sections.push(cur); };
+  let prevBlank = true;
+  for (let i = 0; i < lines.length; i++) {
+    const ln = lines[i].trim();
+    if (!ln) { flush(); prevBlank = true; continue; }
+    const md = ln.match(/^#{1,6}\s+(.*)$/);
+    const short = ln.length <= 70 && !/[.!?,;]$/.test(ln);
+    const caps = /^[A-Z0-9][A-Z0-9 \-:&']{3,}$/.test(ln) && /[A-Z]{3}/.test(ln);
+    const numbered = /^(\d+[.)]|[IVX]+\.)\s+[A-Z]/.test(ln) && short;
+    const colonHead = /^[A-Z][^.!?:]{2,60}:$/.test(ln);
+    const nextOk = !!(lines[i + 1] || '').trim();
+    const plainHead = prevBlank && short && wc(ln) <= 8 && /^[A-Z0-9]/.test(ln) && nextOk && !/^[-*•–]/.test(ln);
+    if (md || caps || numbered || colonHead || plainHead) {
+      pushSec();
+      cur = { title: (md ? md[1] : ln).replace(/[*_`:]/g, '').replace(/^(\d+[.)]|[IVX]+\.)\s+/, '').trim(), sents: [] };
+      prevBlank = false; continue;
+    }
+    prevBlank = false;
+    const b = ln.match(/^[-*•–]\s+(.*)$/);
+    if (b) { flush(); let s = b[1].trim(); if (!/[.!?]$/.test(s)) s += '.'; splitSentences(s).forEach(x => cur.sents.push(x)); continue; }
+    buf.push(ln);
+  }
+  pushSec();
+  return sections;
+}
+
+function cleanTerm(t) {
+  t = t.replace(/^(?:an?|the)\s+/i, '').replace(/[“”"]/g, '').trim();
+  if (!t || t.length < 3 || t.length > 48 || /,/.test(t)) return null;
+  const w = t.split(/\s+/); if (w.length > 5) return null;
+  if (BAD_START.has(w[0].toLowerCase())) return null;
+  if (w.every(x => STOP.has(x.toLowerCase()))) return null;
+  return t;
+}
+
+function analyse(rawParts) {
+  // sections from all materials
+  let sections = [];
+  rawParts.forEach(p => { parseMaterial(p.text).forEach(s => sections.push({ ...s, source: p.name })); });
+  // keep bold terms before stripping markdown
+  const bold = [];
+  sections.forEach(sec => sec.sents = sec.sents.map(s => { (s.match(/\*\*([^*]{2,50})\*\*/g) || []).forEach(m => bold.push(m.slice(2, -2))); return s.replace(/\*\*|__/g, '').replace(/`/g, ''); }));
+  sections = sections.filter(s => s.sents.length);
+  // split very long untitled sections into parts
+  const split = [];
+  sections.forEach(sec => {
+    if (sec.sents.length > 12) { const n = Math.ceil(sec.sents.length / 6); for (let k = 0; k < n; k++) split.push({ title: sec.title + ' (part ' + (k + 1) + ')', sents: sec.sents.slice(k * 6, k * 6 + 6), source: sec.source }); }
+    else split.push(sec);
+  });
+  sections = split;
+  const sents = [];
+  sections.forEach((sec, si) => sec.sents.forEach((t, i) => { if (t.length >= 25 && wc(t) >= 5) sents.push({ text: t, sec: si, i, score: 0 }); }));
+  // ---- terms
+  const terms = new Map(); const defs = [];
+  const addT = (txt, sc, kind) => {
+    const k = txt.toLowerCase(); let o = terms.get(k);
+    if (!o) { o = { text: txt, score: 0, count: 0, kind: kind || 'x' }; terms.set(k, o); }
+    o.score += sc; o.count++; if ((kind === 'def' || kind === 'bold') && o.kind !== 'bold') o.kind = kind; if (/^[A-Z]/.test(txt) && !/^[A-Z]/.test(o.text)) o.text = txt;
+  };
+  bold.forEach(b => { const t = cleanTerm(b); if (t) addT(t, 6, 'bold'); });
+  const DEF = [
+    /^(?:(?:An?|The)\s+)?(.{2,60}?)\s+(?:is|are|was|were)\s+(?:defined as|known as|called|termed|referred to as)\s+(.{12,})$/i,
+    /^(?:(?:An?|The)\s+)?(.{2,60}?)\s+(?:refers? to|means?|denotes?|describes?|stands? for)\s+(.{12,})$/i,
+    /^(?:(?:An?|The)\s+)?(.{2,50}?)\s+(?:is|are|was|were)\s+(?:an?|the)\s+(.{15,})$/i,
+    /^([A-Z][^:.!?]{1,45}):\s+(.{12,})$/
+  ];
+  sents.forEach(s => {
+    for (const re of DEF) {
+      const m = s.text.match(re); if (!m) continue;
+      const t = cleanTerm(m[1]); if (!t) continue;
+      const def = m[2].replace(/[.!?]+$/, '').trim(); if (def.length < 12) continue;
+      s.def = { term: t, def }; defs.push({ term: t, def, sec: s.sec, sent: s.text }); addT(t, 5, 'def'); break;
+    }
+    const re = /[A-Z][\p{L}'’-]+(?:\s+(?:(?:of|de|di|von|van|del|la)\s+)?[A-Z][\p{L}'’-]+)*/gu; let m;
+    while ((m = re.exec(s.text))) {
+      let t = m[0]; const idx = m.index;
+      const ws = t.split(/\s+/); if (STOP.has(ws[0].toLowerCase())) { ws.shift(); t = ws.join(' '); }
+      if (!t) continue; if (idx === 0 && !t.includes(' ') && ws.length === 1) { if (!/\b/.test(t)) continue; if (STOP.has(t.toLowerCase())) continue; addT(t, .4); continue; }
+      if (STOP.has(t.toLowerCase()) || t.length < 3) continue;
+      addT(t, t.includes(' ') ? 1.6 : 1.1);
+    }
+  });
+  // frequent plain words
+  const tf = new Map();
+  sents.forEach(s => (s.text.toLowerCase().match(/[a-z][a-z\-]{5,}/g) || []).forEach(w => { if (!STOP.has(w)) tf.set(w, (tf.get(w) || 0) + 1); }));
+  tf.forEach((n, w) => { if (n >= 3) addT(w, Math.min(n, 6) * .5, 'tf'); });
+  const termList = [...terms.values()].filter(t => t.text.length >= 3 && t.score >= 1.2).sort((a, b) => b.score - a.score).slice(0, 90);
+  // ---- sentence scoring
+  sents.forEach(s => {
+    const low = s.text.toLowerCase(); let sc = 0;
+    termList.forEach(t => { if (low.includes(t.text.toLowerCase())) sc += t.score; });
+    sc = sc / Math.sqrt(Math.max(8, wc(s.text))); if (s.def) sc += 3; if (/\d/.test(s.text)) sc += .6; if (s.i === 0) sc += .8;
+    s.score = sc;
+  });
+  // name untitled/generic sections
+  sections.forEach((sec, si) => {
+    if (/^(Overview|Part \d+)/.test(sec.title) || / \(part \d+\)$/.test(sec.title)) {
+      const inSec = termList.filter(t => sec.sents.some(x => x.toLowerCase().includes(t.text.toLowerCase())));
+      if (inSec.length && /^(Overview|Part \d+)$/.test(sec.title)) sec.title = 'About ' + inSec[0].text;
+    }
+  });
+  return { sections, sents, termList, defs };
+}
+
+const NUMRE = /(?<![\w.])(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)(?![\w])/;
+function fmtLike(orig, n) { return /,/.test(orig) ? n.toLocaleString('en-US') : (/\./.test(orig) ? String(+n.toFixed(2)) : String(Math.round(n))); }
+function numDistractors(orig) {
+  const v = parseFloat(orig.replace(/,/g, '')); const out = new Set();
+  const year = !/[.,]/.test(orig) && v >= 100 && v <= 2200;
+  const tries = year ? [-100, -50, -20, -10, 10, 20, 50, 100, -5, 5] : v >= 20 ? [v * .5, v * 2, v * 1.5, v * .75, v * 3, v * .25] .map(x => x - v) : [1, -1, 2, -2, 3, 5, 10].map(x => x);
+  for (const d of shuffle(tries)) { let n = v + d; if (!year && v >= 20) n = Math.round(n / (v >= 100 ? 10 : 1)) * (v >= 100 ? 10 : 1); if (n > 0 && n !== v && !(year && n > 2200)) out.add(fmtLike(orig, n)); if (out.size >= 3) break; }
+  return [...out];
+}
+
+function levenshtein(a, b) { const m = a.length, n = b.length; if (!m) return n; if (!n) return m; let p = Array.from({ length: n + 1 }, (_, j) => j); for (let i = 1; i <= m; i++) { const c = [i]; for (let j = 1; j <= n; j++) c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); p = c; } return p[n]; }
+const normAns = s => s.toLowerCase().replace(/^(the|a|an)\s+/, '').replace(/[^\p{L}\p{N}\s]/gu, '').replace(/\s+/g, ' ').trim();
+function fillOk(input, answer) { const a = normAns(input), b = normAns(answer); if (!a) return false; if (a === b) return true; return b.length > 5 && levenshtein(a, b) <= 1; }
+
+function buildStudy(parts) {
+  const A = analyse(parts);
+  if (A.sents.length < 3) return { error: 'Add a bit more text (at least 3–4 full sentences) so I have something to quiz you on.' };
+  const { sents, termList, defs, sections } = A;
+  const isCap = t => /^[A-Z]/.test(t);
+  const distract = (ans, n, pool) => {
+    const lo = ans.toLowerCase(); const same = isCap(ans);
+    const ok = t => { const l = t.text.toLowerCase(); return l !== lo && !l.includes(lo) && !lo.includes(l); };
+    let c = (pool || termList).filter(t => ok(t) && isCap(t.text) === same);
+    const near = c.filter(t => Math.abs(wc(t.text) - wc(ans)) <= 1);
+    c = near.length >= n ? near : c;
+    if (c.length < n) c = c.concat((pool || termList).filter(t => ok(t) && !c.includes(t)));
+    const out = [], sl = new Set([lo]);
+    for (const t of sample(c.slice(0, 30), n + 8)) { const l = t.text.toLowerCase(); if (sl.has(l)) continue; sl.add(l); out.push(t.text); if (out.length >= n) break; }
+    return out;
+  };
+  const Q = []; const seen = new Set();
+  const push = q => { const k = q.type + '|' + q.prompt; if (seen.has(k)) return; seen.add(k); q.id = Q.length; Q.push(q); };
+  const secTitle = i => sections[i] ? sections[i].title : '';
+  const ranked = sents.slice().sort((a, b) => b.score - a.score);
+  const present = (text, t) => new RegExp('(^|[^\\p{L}])' + t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?=$|[^\\p{L}])', 'iu').test(text);
+  let alt = 0;
+
+  // definition questions
+  defs.forEach((d, n) => {
+    if (d.def.length > 190) return;
+    const ds = distract(d.term, 3, defs.map(x => ({ text: x.term })).concat(termList));
+    if (ds.length < 3) return;
+    if (n % 3 === 2 && wc(d.term) <= 3) push({ type: 'fill', prompt: `Name the term:\n“${d.def}”`, answer: d.term, hint: d.term.length + ' letters, starts with “' + d.term[0] + '”', explain: `📖 ${d.sent}`, topic: secTitle(d.sec), sec: d.sec });
+    else push({ type: 'mc', prompt: `Which term fits this description?\n“${d.def}”`, options: shuffle([d.term, ...ds]), answer: d.term, explain: `📖 ${d.sent}`, topic: secTitle(d.sec), sec: d.sec });
+  });
+  // cloze questions
+  ranked.forEach(s => {
+    if (Q.length > 90) return;
+    if (s.text.length < 45 || s.text.length > 240) return;
+    const cand = termList.filter(t => present(s.text, t.text) && t.text.length >= 3 && (t.count <= 3 || t.kind === 'def' || t.kind === 'bold' || wc(t.text) > 1)).sort((a, b) => (wc(b.text) - wc(a.text)) * 3 + (b.score - a.score));
+    const t = cand.find(x => !s.def || x.text.toLowerCase() !== s.def.term.toLowerCase()) || cand[0];
+    if (!t) return;
+    const re = new RegExp('(^|[^\\p{L}])' + t.text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?=$|[^\\p{L}])', 'giu');
+    const blanked = s.text.replace(re, (m, p) => p + '_____');
+    if (wc(blanked.replace(/_____/g, '')) < 5) return;
+    const real = (s.text.match(new RegExp(t.text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i')) || [t.text])[0];
+    const ds = distract(real, 3);
+    if (alt++ % 2 === 1 && wc(real) <= 2) push({ type: 'fill', prompt: blanked, answer: real, hint: real.length + ' letters, starts with “' + real[0] + '”', explain: `📖 ${s.text}`, topic: secTitle(s.sec), sec: s.sec });
+    else if (ds.length >= 3) push({ type: 'mc', prompt: 'Fill in the blank:\n' + blanked, options: shuffle([real, ...ds]), answer: real, explain: `📖 ${s.text}`, topic: secTitle(s.sec), sec: s.sec });
+  });
+  // number questions
+  ranked.forEach(s => {
+    const m = s.text.match(NUMRE); if (!m || s.text.length > 220) return;
+    const orig = m[1]; if (orig.length < 2 && !/\./.test(orig)) return;
+    const ds = numDistractors(orig); if (ds.length < 3) return;
+    const blanked = s.text.replace(m[0], '_____');
+    push({ type: 'mc', prompt: 'Pick the right number:\n' + blanked, options: shuffle([orig, ...ds]), answer: orig, explain: `📖 ${s.text}`, topic: secTitle(s.sec), sec: s.sec });
+  });
+  // true / false
+  let flip = 0;
+  ranked.forEach(s => {
+    if (s.text.length < 40 || s.text.length > 200) return;
+    const cand = termList.filter(t => present(s.text, t.text)).sort((a, b) => b.score - a.score);
+    if (!cand.length) return;
+    const makeFalse = flip++ % 2 === 1;
+    if (!makeFalse) { push({ type: 'tf', prompt: 'True or false?\n' + s.text, answer: true, explain: `✅ Yep: ${s.text}`, topic: secTitle(s.sec), sec: s.sec }); return; }
+    const m = s.text.match(NUMRE); let f = null;
+    if (m && Math.random() < .5) { const d = numDistractors(m[1]); if (d.length) f = s.text.replace(m[0], d[0]); }
+    if (!f && s.def) { const other = defs.filter(d => d.term.toLowerCase() !== s.def.term.toLowerCase() && d.def.length < 160); if (other.length) f = s.text.replace(s.def.def, () => other[Math.floor(Math.random() * other.length)].def); }
+    if (!f) { const t = cand.find(x => s.text.toLowerCase().indexOf(x.text.toLowerCase()) > 14); if (t) { const d1 = distract(t.text, 6).find(x => !s.text.toLowerCase().includes(x.toLowerCase())); if (d1) f = s.text.replace(new RegExp(t.text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'), d1); } }
+    if (f) f = f.replace(/\ban (?=[^aeiouAEIOU\W])/g, 'a ').replace(/\ba (?=[aeiouAEIOU])/g, 'an ').replace(/\bA (?=[aeiouAEIOU])/g, 'An ');
+    if (f && f !== s.text) push({ type: 'tf', prompt: 'True or false?\n' + f, answer: false, explain: `❌ Nope! The real fact: ${s.text}`, topic: secTitle(s.sec), sec: s.sec });
+  });
+  if (Q.length < 4) return { error: 'I could not find enough facts in that text. Try longer notes with full sentences (definitions like “X is …” work great).' };
+
+  // study sheet
+  const usedS = new Set();
+  const keyTerms = [];
+  defs.slice().sort((a, b) => (terms_score(b.term) - terms_score(a.term))).slice(0, 14).forEach(d => { keyTerms.push({ term: d.term, def: d.def }); usedS.add(d.sent); });
+  function terms_score(t) { const o = termList.find(x => x.text.toLowerCase() === t.toLowerCase()); return o ? o.score : 0; }
+  if (keyTerms.length < 8) termList.filter(t => !keyTerms.some(k => k.term.toLowerCase() === t.text.toLowerCase())).slice(0, 12 - keyTerms.length).forEach(t => {
+    const s = ranked.find(x => present(x.text, t.text) && !usedS.has(x.text)); if (s) { keyTerms.push({ term: t.text, def: s.text }); usedS.add(s.text); }
+  });
+  const facts = ranked.filter(s => !usedS.has(s.text) && s.text.length < 260).slice(0, 10).sort((a, b) => a.sec - b.sec || a.i - b.i).map(s => s.text);
+  const numbers = sents.filter(s => NUMRE.test(s.text) && s.text.length < 240).sort((a, b) => b.score - a.score).slice(0, 8).sort((a, b) => a.sec - b.sec || a.i - b.i).map(s => s.text);
+  const cards = shuffle(Q.filter(q => q.type === 'fill' || (q.type === 'mc' && q.prompt.startsWith('Which term')))).slice(0, 10).map(q => ({ q: q.prompt.replace(/^Which term fits this description\?\n/, '').replace(/^Name the term:\n/, ''), a: q.answer }));
+  const sheet = { keyTerms, facts, numbers, cards };
+
+  // study guide
+  const guideSecs = sections.map((sec, si) => {
+    const ss = sents.filter(s => s.sec === si).sort((a, b) => b.score - a.score).slice(0, 2).sort((a, b) => a.i - b.i).map(s => s.text);
+    const kt = termList.filter(t => sec.sents.some(x => x.toLowerCase().includes(t.text.toLowerCase()))).slice(0, 6).map(t => t.text);
+    const qs = Q.filter(q => q.sec === si).slice(0, 3);
+    const deeper = []; if (kt[0]) deeper.push(`Explain “${kt[0]}” in your own words, as if teaching a friend.`);
+    if (kt[1] && kt[0]) deeper.push(`How are “${kt[0]}” and “${kt[1]}” connected?`);
+    else if (kt[0]) deeper.push(`Why does “${kt[0]}” matter? Give one example.`);
+    return { title: sec.title, summary: ss, terms: kt, qs, deeper };
+  }).filter(g => g.summary.length).slice(0, 14);
+  const guide = { title: 'Study Guide: ' + (termList[0] ? termList[0].text : (parts[0] ? parts[0].name : 'Your notes')), big: termList.slice(0, 8).map(t => t.text), sections: guideSecs };
+  return { questions: Q, sheet, guide, stats: { q: Q.length, terms: termList.length, sections: sections.length, sents: sents.length } };
+}
+
+/* Study state */
+let STUDY = null;
+const Quiz = {
+  queue: [], last: -1,
+  reset() { this.queue = []; this.last = -1; },
+  next() {
+    if (!STUDY) return null;
+    if (!this.queue.length) {
+      this.queue = shuffle(STUDY.questions);
+      if (this.queue.length > 1 && this.queue[0].id === this.last) this.queue.push(this.queue.shift());
+    }
+    const q = this.queue.shift(); this.last = q.id; return q;
+  },
+  retry(q) { const i = Math.min(this.queue.length, 3 + Math.floor(Math.random() * 3)); this.queue.splice(i, 0, q); }
+};
+
+/* =====================================================================
+   Cars
+===================================================================== */
+const CARS = [
+  { id: 'giulietta', name: 'Giulietta Sprint', year: 1954, price: 0, mult: 1, speed: 56, color: 0xa81a1f, type: 'classic', paint: 'Rosso Alfa', power: 22, grip: 30, blurb: 'The little Italian dream. Your first Alfa.' },
+  { id: 'gtv', name: 'Giulia Sprint GT Veloce', year: 1966, price: 8000, mult: 1.25, speed: 62, color: 0xefece0, type: 'gt', paint: 'Bianco Alfa', power: 34, grip: 42, blurb: 'The “Bertone coupé”: pure 60s Italian cool.' },
+  { id: '4c', name: '4C', year: 2013, price: 30000, mult: 1.6, speed: 70, color: 0xe3b01a, type: 'mid', paint: 'Giallo Prototipo', power: 58, grip: 78, blurb: 'Carbon-fibre tub, mid-engine, 0–100 in 4.1s.' },
+  { id: 'qv', name: 'Giulia Quadrifoglio', year: 2016, price: 75000, mult: 2, speed: 78, color: 0x1d3f93, type: 'sedan', paint: 'Blu Misano', power: 76, grip: 70, quad: true, blurb: '505 hp Ferrari-derived twin-turbo V6.' },
+  { id: 'stelvio', name: 'Stelvio Quadrifoglio', year: 2017, price: 150000, mult: 2.6, speed: 82, color: 0x5b6068, type: 'suv', paint: 'Grigio Vesuvio', power: 80, grip: 66, quad: true, blurb: 'The fastest SUV round the Nürburgring in 2017.' },
+  { id: '8c', name: '8C Competizione', year: 2007, price: 400000, mult: 3.5, speed: 90, color: 0xb40f1f, type: 'super', paint: 'Rosso Competizione', power: 88, grip: 74, blurb: 'Only 500 built. Ferrari-built V8, pure drama.' },
+  { id: '33old', name: 'Tipo 33 Stradale', year: 1967, price: 750000, mult: 4.4, speed: 94, color: 0xc4111d, type: 'hyper67', paint: 'Rosso Corsa', power: 92, grip: 86, blurb: 'Called the most beautiful car ever made.' },
+  { id: '33new', name: '33 Stradale', year: 2024, price: 1500000, mult: 6, speed: 100, color: 0x8c0d1a, type: 'hyper', paint: 'Rosso Villa d’Este', power: 100, grip: 96, quad: false, blurb: '620 hp, butterfly doors, just 33 built. The dream.' }
+];
+const carById = id => CARS.find(c => c.id === id) || CARS[0];
+
+/* =====================================================================
+   THREE – renderer / scene
+===================================================================== */
+const canvas = $('#gl');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
+const scene = new THREE.Scene();
+const FOG = 0xf0c8a2;
+scene.fog = new THREE.Fog(FOG, 70, 560);
+const camera = new THREE.PerspectiveCamera(60, 1, .3, 2400);
+const pmrem = new THREE.PMREMGenerator(renderer);
+const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+const hemi = new THREE.HemisphereLight(0xcfe0ff, 0xb98a5a, 1.25); scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xffd9a6, 2.6);
+sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 140 });
+sun.shadow.bias = -.0004; sun.shadow.normalBias = .04;
+scene.add(sun, sun.target);
+const SUN_DIR = new THREE.Vector3(-.5, .55, -.35).normalize();
+
+// sky
+const sky = new THREE.Mesh(new THREE.SphereGeometry(1500, 24, 16), new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite: false, fog: false,
+  uniforms: { top: { value: new THREE.Color(0x2f73c4) }, mid: { value: new THREE.Color(0xf7cc98) }, bot: { value: new THREE.Color(FOG) } },
+  vertexShader: 'varying vec3 vP; void main(){vP=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader: 'uniform vec3 top,mid,bot; varying vec3 vP; void main(){float h=normalize(vP).y; vec3 c=mix(bot,mid,smoothstep(-.05,.1,h)); c=mix(c,top,smoothstep(.08,.6,h)); gl_FragColor=vec4(c,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'
+}));
+sky.renderOrder = -10; scene.add(sky);
+const sunDisc = new THREE.Mesh(new THREE.SphereGeometry(55, 16, 12), new THREE.MeshBasicMaterial({ color: 0xfff1c9, fog: false }));
+const sunGlow = new THREE.Mesh(new THREE.SphereGeometry(120, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffd08a, fog: false, transparent: true, opacity: .28, depthWrite: false }));
+scene.add(sunDisc, sunGlow);
+// clouds
+const cloudMat = new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false, transparent: true, opacity: .75, depthWrite: false });
+const clouds = new THREE.Group();
+for (let i = 0; i < 16; i++) {
+  const c = new THREE.Group(); const R = rng(i * 31 + 5);
+  for (let k = 0; k < 4; k++) { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), cloudMat); m.scale.set(30 + R() * 30, 9 + R() * 6, 18 + R() * 10); m.position.set((k - 1.5) * 28, R() * 5, R() * 10); c.add(m); }
+  const a = R() * Math.PI * 2, d = 500 + R() * 600; c.position.set(Math.cos(a) * d, 150 + R() * 120, Math.sin(a) * d); clouds.add(c);
+}
+scene.add(clouds);
+// far mountains
+const mountains = new THREE.Group();
+{ const mm = new THREE.MeshLambertMaterial({ color: 0x8c9fc0, flatShading: true });
+  for (let i = 0; i < 40; i++) { const R = rng(i * 17 + 3); const a = i / 40 * Math.PI * 2, d = 640 + R() * 140; const h = 60 + R() * 130;
+    const m = new THREE.Mesh(new THREE.ConeGeometry(70 + R() * 90, h, 5), mm); m.position.set(Math.cos(a) * d, h / 2 - 24, Math.sin(a) * d); m.rotation.y = R() * 3; mountains.add(m); } }
+scene.add(mountains);
+
+/* ---------- Procedural textures ---------- */
+function canvasTex(w, h, draw, repeat) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repeat[0], repeat[1]); } return t;
+}
+const roadTex = canvasTex(256, 256, (g, w, h) => {
+  g.fillStyle = '#3b3e46'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 2600; i++) { const v = 50 + Math.random() * 40 | 0; g.fillStyle = `rgb(${v},${v},${v + 4})`; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
+  g.fillStyle = '#e9e6d8'; g.fillRect(12, 0, 7, h); g.fillRect(w - 19, 0, 7, h);
+  g.fillRect(w / 2 - 3, 0, 6, h / 2);
+});
+roadTex.wrapS = roadTex.wrapT = THREE.RepeatWrapping;
+const arcadeTex = (base, dark, rows, cols) => canvasTex(512, 256, (g, w, h) => {
+  g.fillStyle = base; g.fillRect(0, 0, w, h);
+  const rh = h / rows, cw = w / cols;
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const x = c * cw + cw * .2, y = r * rh + rh * .22, ww = cw * .6, hh = rh * .66;
+    g.fillStyle = dark; g.beginPath(); g.moveTo(x, y + hh); g.lineTo(x, y + ww / 2); g.arc(x + ww / 2, y + ww / 2, ww / 2, Math.PI, 0); g.lineTo(x + ww, y + hh); g.closePath(); g.fill();
+  }
+  g.fillStyle = 'rgba(0,0,0,.18)'; for (let r = 0; r < rows; r++) g.fillRect(0, r * rh + rh - 4, w, 4);
+});
+const colosseumTex = arcadeTex('#d3bf93', '#3b2f22', 4, 14);
+const towerTex = arcadeTex('#f4f1e8', '#7b756a', 1, 8);
+
+/* =====================================================================
+   World
+===================================================================== */
+const CH = 80, ZL = 4000, NS = 16;
+const X0 = 18 * Math.sin(1.3), Y0 = 1.8 * Math.sin(.7);
+const pathX = s => 38 * Math.sin(s / 260) + 18 * Math.sin(s / 97 + 1.3) - X0;
+const dPathX = s => 38 / 260 * Math.cos(s / 260) + 18 / 97 * Math.cos(s / 97 + 1.3);
+const roadY = s => 3.5 * Math.sin(s / 330) + 1.8 * Math.sin(s / 131 + .7) - Y0;
+const dRoadY = s => 3.5 / 330 * Math.cos(s / 330) + 1.8 / 131 * Math.cos(s / 131 + .7);
+const C = h => new THREE.Color(h);
+const ZONES = [
+  { name: 'TOSCANA', sub: 'TUSCANY', hill: 26, drop: 0, rise: 0, a: C(0xc3ad55), b: C(0x6e8f3b) },
+  { name: 'ROMA', sub: 'ROME', hill: 5, drop: 0, rise: 0, a: C(0x9ea45e), b: C(0x7f9250) },
+  { name: 'COSTIERA AMALFITANA', sub: 'AMALFI COAST', hill: 5, drop: 22, rise: 46, a: C(0x8a9a58), b: C(0x6b8450) },
+  { name: 'PISA', sub: 'PISA', hill: 3, drop: 0, rise: 0, a: C(0x8fb25c), b: C(0x6fa04b) }
+];
+const zoneIdx = s => ((Math.floor(s / ZL) % 4) + 4) % 4;
+function zoneAt(s) {
+  const i = Math.floor(s / ZL), a = ZONES[((i % 4) + 4) % 4], b = ZONES[(((i + 1) % 4) + 4) % 4];
+  const t = smooth(ZL - 350, ZL, ((s % ZL) + ZL) % ZL);
+  return { hill: lerp(a.hill, b.hill, t), drop: lerp(a.drop, b.drop, t), rise: lerp(a.rise, b.rise, t), a: a.a.clone().lerp(b.a, t), b: a.b.clone().lerp(b.b, t) };
+}
+function terrain(dx, s, P) {
+  const ad = Math.abs(dx);
+  const n = .5 + .5 * (Math.sin(s * .012 + dx * .02) * .6 + Math.sin(s * .027 - dx * .013 + 2) * .4);
+  let h = smooth(11, 100, ad) * P.hill * n;
+  if (dx < 0) h -= smooth(9, 50, ad) * P.drop;
+  else h += smooth(14, 120, ad) * P.rise * (.6 + .4 * n);
+  return h;
+}
+const SEA_Y = -9;
+const groundY = (s, dx) => roadY(s) + terrain(dx, s, zoneAt(s));
+const DXS = [-340, -230, -160, -110, -75, -50, -32, -20, -12, -9, -7.8, 0, 7.8, 9, 12, 20, 32, 50, 75, 110, 160, 230, 340];
+
+/* shared geometries / materials */
+const lam = (extra = {}) => new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true, ...extra });
+const M = { inst: lam(), groundM: new THREE.MeshLambertMaterial({ vertexColors: true }), road: new THREE.MeshLambertMaterial({ map: roadTex }), glowy: new THREE.MeshBasicMaterial({ color: 0xfff0b0 }) };
+const base = g => { g.translate(0, .5, 0); return g; };
+const GEO = {
+  cyp: base(new THREE.ConeGeometry(1, 1, 7)), pineT: base(new THREE.CylinderGeometry(.25, .35, 1, 6)),
+  cap: new THREE.SphereGeometry(1, 8, 5), bush: new THREE.IcosahedronGeometry(1, 0), box: base(new THREE.BoxGeometry(1, 1, 1)),
+  roof: (() => { const g = new THREE.ConeGeometry(.74, 1, 4); g.rotateY(Math.PI / 4); g.translate(0, .5, 0); return g; })(),
+  cyl: base(new THREE.CylinderGeometry(.5, .55, 1, 10)), hay: (() => { const g = new THREE.CylinderGeometry(1, 1, 1.4, 10); g.rotateZ(Math.PI / 2); g.translate(0, 1, 0); return g; })(),
+  rock: new THREE.DodecahedronGeometry(1, 0), sail: base(new THREE.ConeGeometry(1, 1, 3)),
+  arch: (() => {
+    const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(30, 0); sh.lineTo(30, 14); sh.lineTo(0, 14); sh.closePath();
+    for (let k = 0; k < 3; k++) { const p = new THREE.Path(), cx = 5 + k * 10; p.moveTo(cx - 3.2, 0); p.lineTo(cx - 3.2, 5); p.absarc(cx, 5, 3.2, Math.PI, 0, true); p.lineTo(cx + 3.2, 0); p.closePath(); sh.holes.push(p); }
+    const g = new THREE.ExtrudeGeometry(sh, { depth: 3.4, bevelEnabled: false }); g.translate(-15, 0, -1.7); g.rotateY(Math.PI / 2); return g;
+  })()
+};
+class Batch {
+  constructor() { this.m = new Map(); this.d = new THREE.Object3D(); }
+  add(key, geo, pos, scl, ry, color) { let b = this.m.get(key); if (!b) { b = { geo, items: [] }; this.m.set(key, b); } b.items.push([pos, scl, ry || 0, color]); }
+  build(group, mat = M.inst) {
+    this.m.forEach(b => {
+      const im = new THREE.InstancedMesh(b.geo, mat, b.items.length); const c = new THREE.Color();
+      b.items.forEach(([p, s, ry, col], i) => { this.d.position.set(p.x, p.y, p.z); this.d.scale.set(s[0], s[1], s[2]); this.d.rotation.set(0, ry, 0); this.d.updateMatrix(); im.setMatrixAt(i, this.d.matrix); im.setColorAt(i, c.set(col === undefined ? 0xffffff : col)); });
+      im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.frustumCulled = false; group.add(im);
+    });
+  }
+}
+const roadAnisotropy = renderer.capabilities.getMaxAnisotropy(); roadTex.anisotropy = roadAnisotropy;
+
+const sea = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400), new THREE.MeshStandardMaterial({ color: 0x1b8fb8, roughness: .35, metalness: .15, transparent: true, opacity: 0, envMap: envTex, envMapIntensity: .6 }));
+sea.rotation.x = -Math.PI / 2; sea.position.y = SEA_Y; scene.add(sea);
+
+const world = new THREE.Group(); scene.add(world);
+const chunks = new Map();
+const coinGeo = (() => { const g = new THREE.CylinderGeometry(.62, .62, .14, 18); g.rotateX(Math.PI / 2); return g; })();
+const coinMat = new THREE.MeshStandardMaterial({ color: 0xffc933, metalness: .9, roughness: .25, emissive: 0xff9d00, emissiveIntensity: .45 });
+const PASTELS = [0xf4c27a, 0xe98a6b, 0xf7e07f, 0xe8a0b5, 0xf5f0e1, 0xf0b894, 0xcfe3b0, 0xbfd8e8];
+const TERRA = [0xd9a066, 0xe3b98a, 0xcf8a5e, 0xefd2a6, 0xdcb27a, 0xe8a98d];
+const ROOFS = [0xb65a3a, 0xa8482f, 0xc4693f, 0x9f4a35];
+
+function placeAt(s, dx, lift = 0) { return new THREE.Vector3(pathX(s) + dx, groundY(s, dx) + lift, -s); }
+
+function landmark(zone, side, s, grp) {
+  const dx = side * (zone === 2 ? 95 : 150); const p = placeAt(s, dx);
+  const g = new THREE.Group(); g.position.copy(p);
+  const mat = (c, o = {}) => new THREE.MeshLambertMaterial({ color: c, flatShading: true, ...o });
+  if (zone === 1) { // Colosseum
+    const tex = colosseumTex.clone(); tex.needsUpdate = true; tex.wrapS = THREE.RepeatWrapping; tex.repeat.set(3, 1);
+    const wall = new THREE.Mesh(new THREE.CylinderGeometry(24, 25, 18, 56, 1, true, 0, 5.3), new THREE.MeshLambertMaterial({ map: tex, side: THREE.DoubleSide }));
+    wall.position.y = 9; g.add(wall);
+    const inner = new THREE.Mesh(new THREE.CylinderGeometry(19, 21, 11, 48, 1, true), new THREE.MeshLambertMaterial({ map: tex, side: THREE.DoubleSide })); inner.position.y = 5.5; g.add(inner);
+    const arena = new THREE.Mesh(new THREE.CircleGeometry(15, 32), mat(0xd9c08a)); arena.rotation.x = -Math.PI / 2; arena.position.y = .3; g.add(arena);
+    g.rotation.y = side > 0 ? 1.2 : 4.3; g.scale.setScalar(1.35);
+  } else if (zone === 3) { // Leaning tower + duomo
+    const tower = new THREE.Group(); const t = towerTex.clone(); t.needsUpdate = true; t.wrapS = THREE.RepeatWrapping; t.repeat.set(1, 1);
+    for (let i = 0; i < 6; i++) { const m = new THREE.Mesh(new THREE.CylinderGeometry(4, 4, 4.4, 24), new THREE.MeshLambertMaterial({ map: t })); m.position.y = 2.2 + i * 4.6; tower.add(m); const ring = new THREE.Mesh(new THREE.CylinderGeometry(4.4, 4.4, .4, 24), mat(0xe8e2d2)); ring.position.y = 4.6 + i * 4.6 - .1; tower.add(ring); }
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 2.8, 4, 20), new THREE.MeshLambertMaterial({ map: t })); top.position.y = 29.4; tower.add(top);
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(3, 1.6, 20), mat(0xb65a3a)); cap.position.y = 32.2; tower.add(cap);
+    tower.rotation.z = -0.075 * side; tower.position.set(-side * 22, 0, 0); g.add(tower);
+    const nave = new THREE.Mesh(new THREE.BoxGeometry(18, 13, 52), new THREE.MeshLambertMaterial({ map: arcadeTex('#f1ede0', '#6d675b', 2, 8) })); nave.position.set(side * 8, 6.5, 0); g.add(nave);
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(7, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat(0x9aa7a0)); dome.position.set(side * 8, 13, 0); g.add(dome);
+    const lawn = new THREE.Mesh(new THREE.CircleGeometry(60, 32), mat(0x6fb04b)); lawn.rotation.x = -Math.PI / 2; lawn.position.y = .15; g.add(lawn);
+  } else if (zone === 0) { // hill town with towers
+    const mound = new THREE.Mesh(new THREE.SphereGeometry(55, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat(0x7a9a45)); mound.scale.y = .55; g.add(mound);
+    const R = rng(Math.floor(s)); const b = new Batch();
+    for (let i = 0; i < 26; i++) { const a = R() * Math.PI * 2, r = R() * 32; const h = 5 + R() * 6, w = 6 + R() * 4; const y = 30 * (1 - r / 55) * .9 + 1.5;
+      b.add('tb', GEO.box, new THREE.Vector3(Math.cos(a) * r, y - 2, Math.sin(a) * r), [w, h, w], R() * 3, TERRA[i % TERRA.length]); b.add('tr', GEO.roof, new THREE.Vector3(Math.cos(a) * r, y - 2 + h, Math.sin(a) * r), [w, 3, w], R() * 3, ROOFS[i % ROOFS.length]); }
+    for (let i = 0; i < 4; i++) { const a = i * 1.7, r = 6 + i * 4; const y = 30 * (1 - r / 55) * .9; b.add('tw', GEO.box, new THREE.Vector3(Math.cos(a) * r, y - 2, Math.sin(a) * r), [4, 22 + i * 3, 4], 0, 0xcdb48c); b.add('twr', GEO.roof, new THREE.Vector3(Math.cos(a) * r, y + 20 + i * 3, Math.sin(a) * r), [4.4, 3, 4.4], 0, 0xa8482f); }
+    b.build(g);
+  } else { // Amalfi duomo + bell tower
+    const faç = new THREE.Mesh(new THREE.BoxGeometry(22, 20, 16), new THREE.MeshLambertMaterial({ map: arcadeTex('#f1c25e', '#5a3a1a', 2, 4) })); faç.position.y = 10; g.add(faç);
+    const tex = canvasTex(256, 256, (c, w, h) => { for (let i = 0; i < 12; i++) { c.fillStyle = i % 2 ? '#2f9e6e' : '#f0c81e'; c.fillRect(i * w / 12, 0, w / 12, h); } });
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(7, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ map: tex })); dome.position.set(0, 20, -2); g.add(dome);
+    const bt = new THREE.Mesh(new THREE.BoxGeometry(7, 34, 7), mat(0xe6d9b8)); bt.position.set(-side * 17, 17, 0); g.add(bt);
+    const bd = new THREE.Mesh(new THREE.ConeGeometry(5, 10, 12), new THREE.MeshLambertMaterial({ map: tex })); bd.position.set(-side * 17, 39, 0); g.add(bd);
+    g.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2;
+  }
+  grp.add(g);
+}
+
+function buildChunk(c) {
+  const s0 = c * CH, grp = new THREE.Group(), R = rng(c * 7919 + 13), zi = zoneIdx(s0 + CH / 2);
+  const cols = DXS.length;
+  // ground
+  const pos = new Float32Array((NS + 1) * cols * 3), col = new Float32Array((NS + 1) * cols * 3), idx = [];
+  const tmp = new THREE.Color(), dirt = new THREE.Color(0xc2ae82), sand = new THREE.Color(0xe3d4a2), rock = new THREE.Color(0x8d8576);
+  for (let i = 0; i <= NS; i++) {
+    const s = s0 + i * CH / NS, P = zoneAt(s), px = pathX(s), ry = roadY(s);
+    for (let j = 0; j < cols; j++) {
+      const dx = DXS[j], h = terrain(dx, s, P), k = (i * cols + j) * 3, y = ry + h;
+      pos[k] = px + dx; pos[k + 1] = y; pos[k + 2] = -s;
+      const n = .5 + .5 * Math.sin(s * .05 + dx * .07) * Math.sin(s * .021 - dx * .04);
+      tmp.copy(P.a).lerp(P.b, n); const ad = Math.abs(dx);
+      if (ad < 12) tmp.lerp(dirt, 1 - smooth(8, 12, ad));
+      if (y < SEA_Y + 3) tmp.lerp(sand, smooth(SEA_Y + 3, SEA_Y - 1, y));
+      if (P.rise > 5 && dx > 0) tmp.lerp(rock, smooth(25, 75, h) * .55);
+      col[k] = tmp.r; col[k + 1] = tmp.g; col[k + 2] = tmp.b;
+    }
+  }
+  for (let i = 0; i < NS; i++) for (let j = 0; j < cols - 1; j++) { const a = i * cols + j, b = a + 1, d = a + cols, e = d + 1; idx.push(a, b, d, b, e, d); }
+  const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); gg.setAttribute('color', new THREE.BufferAttribute(col, 3)); gg.setIndex(idx); gg.computeVertexNormals();
+  const gm = new THREE.Mesh(gg, M.groundM); gm.receiveShadow = true; gm.frustumCulled = false; grp.add(gm);
+  // road
+  const rp = new Float32Array((NS + 1) * 6), ru = new Float32Array((NS + 1) * 4), ri = [];
+  for (let i = 0; i <= NS; i++) { const s = s0 + i * CH / NS, px = pathX(s), y = roadY(s) + .07;
+    rp.set([px - 7.6, y, -s, px + 7.6, y, -s], i * 6); ru.set([0, s / 16, 1, s / 16], i * 4); }
+  for (let i = 0; i < NS; i++) { const a = i * 2; ri.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.BufferAttribute(rp, 3)); rg.setAttribute('uv', new THREE.BufferAttribute(ru, 2)); rg.setIndex(ri); rg.computeVertexNormals();
+  const rm = new THREE.Mesh(rg, M.road); rm.receiveShadow = true; rm.frustumCulled = false; grp.add(rm);
+
+  // scenery
+  const B = new Batch(), V = (s, dx, lift = 0) => placeAt(s, dx, lift);
+  const rs = () => s0 + R() * CH, side = () => R() < .5 ? -1 : 1;
+  const cypress = (s, dx) => { const h = 8 + R() * 6; B.add('cyp', GEO.cyp, V(s, dx), [1.5 + R() * .5, h, 1.5 + R() * .5], 0, [0x2f5d2c, 0x27502a, 0x35692f][Math.floor(R() * 3)]); };
+  const pine = (s, dx) => { const h = 6 + R() * 3, p = V(s, dx); B.add('pt', GEO.pineT, p, [1, h, 1], 0, 0x5a4330); B.add('pc', GEO.cap, p.clone().setY(p.y + h), [4.5 + R() * 1.5, 1.5, 4.5 + R()], R() * 3, [0x3f6e32, 0x4b7a37][Math.floor(R() * 2)]); };
+  const bush = (s, dx, sz = 1.4, colr = 0x55803a) => B.add('bush', GEO.bush, V(s, dx, sz * .4), [sz * (1 + R() * .5), sz, sz * (1 + R() * .5)], R() * 3, colr);
+  const house = (s, dx, w, h, colr, roof, ry = 0) => { const p = V(s, dx); B.add('hb', GEO.box, p, [w, h, w * (.8 + R() * .5)], ry, colr); B.add('hr', GEO.roof, p.clone().setY(p.y + h), [w * 1.05, 2 + h * .15, w * 1.05 * (.8 + R() * .3)], ry, roof); };
+  const post = (s, dx) => { B.add('post', GEO.box, V(s, dx), [.25, 1, .25], 0, 0xf2efe6); B.add('postt', GEO.box, V(s, dx, 1), [.26, .22, .26], 0, 0xd2362e); };
+
+  for (let k = 0; k < 4; k++) { const s = s0 + k * 20 + 5; post(s, -9.4); post(s, 9.4); }
+  if (zi === 0) { // Tuscany
+    if (R() < .55) { const sd = side(); for (let k = 0; k < 8; k++) cypress(s0 + k * 10 + 3, sd * 13.5); }
+    for (let k = 0; k < 14; k++) cypress(rs(), side() * (16 + R() * 150));
+    for (let k = 0; k < 3; k++) { const sd = side(), s = rs(), dx = sd * (35 + R() * 90); house(s, dx, 9 + R() * 4, 5 + R() * 2, [0xe9d3a3, 0xf0dcb8, 0xd9b98a][k % 3], ROOFS[k % 4], R() * 3); cypress(s + 6, dx + 8); cypress(s - 6, dx + 8); }
+    for (let p = 0; p < 2; p++) { const sd = side(), s = rs(), dx = sd * (30 + R() * 80); for (let r = 0; r < 7; r++) B.add('vine', GEO.box, V(s, dx + r * 2.6), [.9, .8, 18], 0, [0x5c7f2d, 0x6c8a35][r % 2]); }
+    for (let k = 0; k < 6; k++) B.add('hay', GEO.hay, V(rs(), side() * (20 + R() * 90)), [1.1, 1.1, 1.1], R() * 3, 0xe0b74f);
+    for (let k = 0; k < 8; k++) bush(rs(), side() * (14 + R() * 80), 1 + R(), 0x7d8f4d);
+  } else if (zi === 1) { // Rome
+    for (let k = 0; k < 14; k++) pine(rs(), side() * (14 + R() * 120));
+    for (let k = 0; k < 6; k++) { const sd = side(); pine(s0 + k * 12 + 4, sd * (13 + R() * 3)); }
+    for (let r = 0; r < 2; r++) { const sd = side(), s = rs(), dx = sd * (25 + R() * 55); B.add('blk', GEO.box, V(s, dx), [10, .9, 8], 0, 0xdad2bd);
+      for (let k = 0; k < 4; k++) { const h = R() < .25 ? 3 : 6.5; B.add('col', GEO.cyl, V(s - 3.4 + k * 2.3, dx - 2.5, .9), [1.3, h, 1.3], 0, 0xece5d2); } B.add('lintel', GEO.box, V(s, dx - 2.5, 7.4), [3, .9, 9], 0, 0xdad2bd); }
+    const a0 = Math.floor(s0 / 30) * 30; for (let s = a0; s < s0 + CH + 30; s += 30) { if (s < s0 - 15) continue; const p = V(s + 15, 62); B.add('aq', GEO.arch, p, [1, 1, 1], 0, 0xd9c7a0); }
+    for (let k = 0; k < 4; k++) house(rs(), side() * (30 + R() * 90), 8 + R() * 5, 6 + R() * 4, [0xd6b98e, 0xc9985f, 0xe2cca1][k % 3], ROOFS[k % 4], R() * 3);
+    for (let k = 0; k < 6; k++) B.add('rock', GEO.rock, V(rs(), side() * (15 + R() * 100), .3), [1 + R() * 1.5, .8 + R(), 1 + R()], R() * 3, 0x9c9486);
+    for (let k = 0; k < 6; k++) bush(rs(), side() * (14 + R() * 60), 1.2, 0x6d8f48);
+  } else if (zi === 2) { // Amalfi coast
+    for (let k = 0; k < 22; k++) { const s = rs(), dx = 14 + R() * 100; house(s, dx, 5 + R() * 4, 4 + R() * 5, PASTELS[Math.floor(R() * PASTELS.length)], ROOFS[Math.floor(R() * 4)], R() * 2 - 1); }
+    for (let k = 0; k < 14; k++) bush(rs(), 13 + R() * 90, 1.3 + R(), [0x4f7d34, 0x6a9a3a][k % 2]);
+    for (let k = 0; k < 8; k++) pine(rs(), 12 + R() * 70);
+    for (let k = 0; k < 4; k++) { const s = s0 + k * 20 + 5; B.add('rail', GEO.box, V(s, -9.8), [.2, .9, 19], 0, 0xcfcac0); }
+    for (let k = 0; k < 8; k++) { const s = rs(), dx = -(60 + R() * 220); const hy = SEA_Y + .1, px = pathX(s) + dx; B.add('hull', GEO.box, new THREE.Vector3(px, hy, -s), [2.2, 1, 7], R() * .6, 0xf6f3ea); B.add('sail', GEO.sail, new THREE.Vector3(px, hy + 1, -s), [.1 + 1.6, 7, .2 + 1.4], R() * .6, 0xffffff); }
+    for (let k = 0; k < 6; k++) B.add('rock', GEO.rock, new THREE.Vector3(pathX(s0 + R() * CH) - (30 + R() * 150), SEA_Y, -(s0 + R() * CH)), [2 + R() * 3, 1.5 + R() * 2, 2 + R() * 3], R() * 3, 0x8b8579);
+  } else { // Pisa / town
+    for (let k = 0; k < 5; k++) { const s = s0 + k * 16 + R() * 6; [-1, 1].forEach(sd => { const w = 11 + R() * 4, h = 9 + R() * 9; house(s, sd * (17 + w / 2 + R() * 3), w, h, TERRA[Math.floor(R() * TERRA.length)], ROOFS[Math.floor(R() * 4)], 0); }); }
+    for (let k = 0; k < 4; k++) { const s = s0 + k * 20 + 8; [-1, 1].forEach(sd => { B.add('lampp', GEO.box, V(s, sd * 10.4), [.18, 6, .18], 0, 0x2b2b30); B.add('lamph', GEO.bush, V(s, sd * 10.4, 6.2), [.5, .5, .5], 0, 0xffe9a0); }); }
+    for (let k = 0; k < 14; k++) { const t = R(); (t < .5 ? cypress : pine)(rs(), side() * (13 + R() * 120)); }
+    for (let k = 0; k < 8; k++) bush(rs(), side() * (14 + R() * 90), 1.3, 0x5f8f3d);
+  }
+  B.build(grp);
+  // landmark
+  const cm = ((c % 50) + 50) % 50;
+  if (cm === 25) landmark(zi, c % 2 ? 1 : -1, s0 + 40, grp);
+  // coins
+  const coins = [];
+  if (R() < .85) {
+    const lane = [-4.3, 0, 4.3][Math.floor(R() * 3)], n = 6 + Math.floor(R() * 5), zig = R() < .35, st = s0 + 8 + R() * 18;
+    for (let k = 0; k < n; k++) { const s = st + k * 5, dx = zig ? Math.sin(k * .8) * 4.2 : lane;
+      if (s > s0 + CH + 20) break; const p = V(s, dx, 1.15); const m = new THREE.Mesh(coinGeo, coinMat); m.position.copy(p); grp.add(m); coins.push({ m, x: p.x, z: p.z, taken: false }); }
+  }
+  world.add(grp);
+  return { grp, coins, geos: [gg, rg] };
+}
+function disposeChunk(ch) { world.remove(ch.grp); ch.geos.forEach(g => g.dispose()); ch.grp.traverse(o => { if (o.isInstancedMesh) o.dispose(); }); }
+function updateWorld(s) {
+  const c0 = Math.max(0, Math.floor(s / CH) - 2), c1 = Math.floor(s / CH) + 9;
+  for (let c = c0; c <= c1; c++) if (!chunks.has(c)) chunks.set(c, buildChunk(c));
+  chunks.forEach((ch, c) => { if (c < c0 - 1 || c > c1 + 2) { disposeChunk(ch); chunks.delete(c); } });
+}
+
+/* =====================================================================
+   Cars (procedural)
+===================================================================== */
+function chaikin(pts, it = 2) { for (let k = 0; k < it; k++) { const out = []; for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; out.push([a[0] * .75 + b[0] * .25, a[1] * .75 + b[1] * .25], [a[0] * .25 + b[0] * .75, a[1] * .25 + b[1] * .75]); } pts = out; } return pts; }
+function extrudePts(pts, depth, bevel = 0) {
+  const sh = new THREE.Shape(); pts.forEach((p, i) => i ? sh.lineTo(p[0], p[1]) : sh.moveTo(p[0], p[1])); sh.closePath();
+  const g = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel * .8, bevelSegments: 3, curveSegments: 1 });
+  g.translate(0, 0, -depth / 2); return g;
+}
+const blobTex = canvasTex(64, 64, (g, w, h) => { const r = g.createRadialGradient(w / 2, h / 2, 2, w / 2, h / 2, w / 2); r.addColorStop(0, 'rgba(0,0,0,.6)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, w, h); });
+const SPECS = {
+  classic: { L: 4.0, W: 1.6, gc: .2, bh: .82, cabH: .5, cabF: .38, roofF: .08, roofB: -.58, cabB: -.98, r: .31, it: 2, ws: .3 },
+  gt: { L: 4.1, W: 1.62, gc: .2, bh: .84, cabH: .48, cabF: .5, roofF: .14, roofB: -.7, cabB: -1.05, r: .32, it: 2, ws: .3 },
+  mid: { L: 3.99, W: 1.87, gc: .14, bh: .7, cabH: .38, cabF: .6, roofF: .25, roofB: -.25, cabB: -.7, r: .34, it: 2, ws: .3 },
+  sedan: { L: 4.65, W: 1.88, gc: .16, bh: .86, cabH: .5, cabF: .62, roofF: .18, roofB: -.9, cabB: -1.4, r: .36, it: 2, ws: .3 },
+  suv: { L: 4.7, W: 1.9, gc: .3, bh: 1.12, cabH: .56, cabF: .55, roofF: .1, roofB: -1.45, cabB: -2.0, r: .42, it: 2, ws: .3 },
+  super: { L: 4.38, W: 1.9, gc: .14, bh: .76, cabH: .4, cabF: .6, roofF: .22, roofB: -.5, cabB: -1.0, r: .35, it: 2, ws: .3 },
+  hyper67: { L: 4.0, W: 1.72, gc: .12, bh: .62, cabH: .33, cabF: .62, roofF: .22, roofB: -.3, cabB: -.9, r: .3, it: 2, ws: .3 },
+  hyper: { L: 4.6, W: 2.0, gc: .12, bh: .7, cabH: .38, cabF: .7, roofF: .25, roofB: -.5, cabB: -1.1, r: .36, it: 2, ws: .3 }
+};
+const matCache = {};
+const carMat = (key, mk) => matCache[key] || (matCache[key] = mk());
+const darkMat = () => carMat('dark', () => new THREE.MeshStandardMaterial({ color: 0x0c0d10, roughness: .6, metalness: .3 }));
+const glassMat = () => carMat('glass', () => new THREE.MeshPhysicalMaterial({ color: 0x0b1521, roughness: .04, metalness: .9, envMap: envTex, envMapIntensity: 1.3 }));
+const chromeMat = () => carMat('chrome', () => new THREE.MeshStandardMaterial({ color: 0xe6e8ee, roughness: .12, metalness: 1, envMap: envTex, envMapIntensity: 1.2 }));
+const tireMat = () => carMat('tire', () => new THREE.MeshStandardMaterial({ color: 0x141416, roughness: .85 }));
+const rimMat = () => carMat('rim', () => new THREE.MeshStandardMaterial({ color: 0xbfc4cc, roughness: .22, metalness: 1, envMap: envTex }));
+const lightMat = () => carMat('hl', () => new THREE.MeshStandardMaterial({ color: 0xfffbe8, emissive: 0xfff0b8, emissiveIntensity: 1.6 }));
+const tailMat = () => carMat('tl', () => new THREE.MeshStandardMaterial({ color: 0xff2030, emissive: 0xff1020, emissiveIntensity: 1.8 }));
+
+function scudettoShape(sz) {
+  const s = new THREE.Shape(), w = .5 * sz, h = .9 * sz;
+  s.moveTo(-w, h * .5); s.lineTo(w, h * .5); s.lineTo(w, -h * .05); s.quadraticCurveTo(w, -h * .42, 0, -h * .5); s.quadraticCurveTo(-w, -h * .42, -w, -h * .05); s.closePath(); return s;
+}
+function buildCar(def) {
+  const S = SPECS[def.type], { L, W, gc, bh, cabH } = S;
+  const car = new THREE.Group(); const body = new THREE.Group(); car.add(body);
+  const paint = new THREE.MeshPhysicalMaterial({ color: def.color, metalness: .55, roughness: .3, clearcoat: 1, clearcoatRoughness: .06, envMap: envTex, envMapIntensity: 1.1 });
+  const noseTop = gc + (bh - gc) * .6;
+  const lower = chaikin([
+    [L / 2, gc + .1], [L / 2 + .02, noseTop - .06], [L * .4, noseTop + (bh - noseTop) * .5], [L * .2, bh - .03], [S.cabF, bh],
+    [-L * .25, bh + .02], [-L * .42, bh - .04], [-L / 2, bh - .16], [-L / 2, gc + .15], [-L * .44, gc], [L * .44, gc]], S.it);
+  const bg = extrudePts(lower, W - .24, .12); const bm = new THREE.Mesh(bg, paint); bm.rotation.y = 0; body.add(bm);
+  // cabin glass
+  const cab = chaikin([[S.cabF, bh - .02], [S.roofF, bh + cabH], [S.roofB, bh + cabH], [S.cabB, bh + .02]], 1);
+  const gm = new THREE.Mesh(extrudePts(cab, W * .84, .02), glassMat()); body.add(gm);
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(S.roofF - S.roofB + .04, .045, W * .8), paint); roof.position.set((S.roofF + S.roofB) / 2, bh + cabH + .015, 0); body.add(roof);
+  const under = new THREE.Mesh(new THREE.BoxGeometry(L * .88, .06, W * .9), darkMat()); under.position.set(0, gc + .03, 0); body.add(under);
+  // lights
+  const hl = def.type === 'classic' || def.type === 'gt' || def.type === 'hyper67';
+  [-1, 1].forEach(sd => {
+    let m; if (hl) { m = new THREE.Mesh(new THREE.SphereGeometry(.12, 14, 10), lightMat()); m.position.set(L / 2 - .12, noseTop + .08, sd * W * .33); }
+    else { m = new THREE.Mesh(new THREE.BoxGeometry(.2, .06, .34), lightMat()); m.position.set(L / 2 - .2, noseTop + .12, sd * W * .34); m.rotation.y = -sd * .18; }
+    body.add(m);
+    const t = new THREE.Mesh(new THREE.BoxGeometry(.05, .08, W * .22), tailMat()); t.position.set(-L / 2 - .01, bh - .22, sd * W * .3); body.add(t);
+    const mir = new THREE.Mesh(new THREE.BoxGeometry(.14, .1, .2), paint); mir.position.set(S.cabF - .05, bh + .16, sd * (W / 2 + .05)); body.add(mir);
+    const ex = new THREE.Mesh(new THREE.CylinderGeometry(.06, .06, .16, 10), chromeMat()); ex.rotation.z = Math.PI / 2; ex.position.set(-L / 2 - .02, gc + .12, sd * W * .24); body.add(ex);
+  });
+  const tailBar = new THREE.Mesh(new THREE.BoxGeometry(.04, .07, W * .36), tailMat()); tailBar.position.set(-L / 2 - .015, bh - .2, 0); body.add(tailBar);
+  // Alfa Romeo scudetto + intakes
+  const sz = def.type === 'suv' ? .46 : .38;
+  const fr = new THREE.Mesh(new THREE.ExtrudeGeometry(scudettoShape(sz), { depth: .06, bevelEnabled: false }), chromeMat());
+  const inner = new THREE.Mesh(new THREE.ExtrudeGeometry(scudettoShape(sz * .8), { depth: .08, bevelEnabled: false }), darkMat());
+  inner.position.z = .015; const sg = new THREE.Group(); sg.add(fr, inner);
+  const badge = new THREE.Mesh(new THREE.CircleGeometry(sz * .2, 20), new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: .4, roughness: .3 }));
+  badge.position.set(0, sz * .28, .1); sg.add(badge);
+  const cross = new THREE.Mesh(new THREE.PlaneGeometry(sz * .24, sz * .05), new THREE.MeshBasicMaterial({ color: 0xd2111f })); cross.position.set(-sz * .09, sz * .28, .105); sg.add(cross);
+  const cross2 = new THREE.Mesh(new THREE.PlaneGeometry(sz * .05, sz * .24), new THREE.MeshBasicMaterial({ color: 0xd2111f })); cross2.position.set(-sz * .09, sz * .28, .105); sg.add(cross2);
+  sg.rotation.y = Math.PI / 2; sg.position.set(L / 2 + .035, gc + (bh - gc) * .42, 0); body.add(sg);
+  if (def.type !== 'classic') [-1, 1].forEach(sd => { const it = new THREE.Mesh(new THREE.BoxGeometry(.06, .13, W * .22), darkMat()); it.position.set(L / 2 + .015, gc + .2, sd * W * .3); body.add(it); });
+  // quadrifoglio badges
+  if (def.quad) [-1, 1].forEach(sd => {
+    const q = new THREE.Group(); const gmat = new THREE.MeshBasicMaterial({ color: 0x1f9d4a }); [[.03, 0], [-.03, 0], [0, .03], [0, -.03]].forEach(([a, b]) => { const c = new THREE.Mesh(new THREE.CircleGeometry(.03, 12), gmat); c.position.set(a, b, 0); q.add(c); });
+    const tri = new THREE.Mesh(new THREE.CircleGeometry(.045, 3), new THREE.MeshBasicMaterial({ color: 0xffffff })); tri.position.z = .002; q.add(tri);
+    q.position.set(L * .22, bh - .12, sd * (W / 2 + .005)); q.rotation.y = sd > 0 ? 0 : Math.PI; body.add(q);
+  });
+  // spoilers
+  if (def.type === 'sedan') { const sp = new THREE.Mesh(new THREE.BoxGeometry(.3, .04, W * .6), darkMat()); sp.position.set(-L / 2 + .12, bh + .02, 0); body.add(sp); }
+  if (def.type === 'super' || def.type === 'hyper' || def.type === 'mid') {
+    const wing = new THREE.Mesh(new THREE.BoxGeometry(.4, .035, W * .84), darkMat()); wing.position.set(-L / 2 + .12, bh + (def.type === 'hyper' ? .42 : .28), 0); wing.rotation.z = .08; body.add(wing);
+    [-1, 1].forEach(sd => { const st = new THREE.Mesh(new THREE.BoxGeometry(.05, .3, .04), darkMat()); st.position.set(-L / 2 + .14, bh + .15, sd * W * .3); body.add(st); });
+  }
+  if (def.type === 'hyper') { [-1, 1].forEach(sd => { const f = new THREE.Mesh(new THREE.BoxGeometry(.9, .03, .22), darkMat()); f.position.set(S.cabF + .2, bh + .02, sd * (W / 2 - .15)); body.add(f); }); }
+  if (def.type === 'suv') { const rr = new THREE.Mesh(new THREE.BoxGeometry(S.roofF - S.roofB, .04, .05), chromeMat()); [-1, 1].forEach(sd => { const r = rr.clone(); r.position.set((S.roofF + S.roofB) / 2, bh + cabH + .06, sd * W * .34); body.add(r); }); }
+  body.traverse(o => { if (o.isMesh) { o.castShadow = true; } });
+  // wheels
+  const wheels = [];
+  [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(([fx, sd]) => {
+    const w = new THREE.Group(), pv = new THREE.Group();
+    const tire = new THREE.Mesh(new THREE.CylinderGeometry(S.r, S.r, .25, 24), tireMat()); tire.rotation.x = Math.PI / 2;
+    const rim = new THREE.Mesh(new THREE.CylinderGeometry(S.r * .68, S.r * .68, .27, 20), rimMat()); rim.rotation.x = Math.PI / 2;
+    const spin = new THREE.Group(); spin.add(tire, rim);
+    for (let k = 0; k < 5; k++) { const sp = new THREE.Mesh(new THREE.BoxGeometry(S.r * 1.2, .035, .29), darkMat()); sp.rotation.z = k / 5 * Math.PI; spin.add(sp); }
+    pv.add(spin); w.add(pv); w.position.set(fx * L * .315, S.r, sd * (W / 2 - .13)); w.userData = { spin, pv, front: fx > 0 }; body.add(w); wheels.push(w);
+    tire.castShadow = true;
+  });
+  // nitro flames
+  const flames = []; [-1, 1].forEach(sd => { const f = new THREE.Mesh(new THREE.ConeGeometry(.1, 1, 8), new THREE.MeshBasicMaterial({ color: 0x66c8ff, transparent: true, opacity: .9 })); f.rotation.z = Math.PI / 2; f.position.set(-L / 2 - .55, gc + .12, sd * W * .24); f.visible = false; body.add(f); flames.push(f); });
+  car.rotation.order = 'YXZ'; body.rotation.y = Math.PI / 2; // front (+x) -> -z
+  car.userData = { wheels, flames, body, L, W, S };
+  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(L * 1.25, W * 1.5), new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false }));
+  shadow.rotation.x = -Math.PI / 2; shadow.position.y = .03; car.add(shadow);
+  return car;
+}
+
+/* =====================================================================
+   Game state
+===================================================================== */
+const Game = {
+  mode: 'hub',           // hub | drive | question
+  s: 400, off: 0, tgtOff: 0, speed: 0, boost: 0, steerV: 0,
+  car: null, carDef: null, preview: null,
+  qt: 0, combo: 0, runStats: { correct: 0, total: 0 }, zone: -1, t: 0, input: { l: 0, r: 0 },
+  view: 0, orbit: 0, curQ: null, qLocked: false, shake: 0
+};
+const QTIME = 15;
+
+function setCar(id, isPreview) {
+  const def = carById(id);
+  if (Game.car) scene.remove(Game.car);
+  Game.car = buildCar(def); Game.carDef = def; Game.preview = isPreview ? id : null;
+  scene.add(Game.car); positionCar(0);
+}
+function positionCar(dt) {
+  const c = Game.car; if (!c) return;
+  const s = Game.s, x = pathX(s) + Game.off, y = roadY(s) + .07;
+  c.position.set(x, y, -s);
+  const steer = Game.tgtOff - Game.off;
+  c.rotation.y = -Math.atan(dPathX(s)) - steer * .035;
+  c.rotation.x = Math.atan(dRoadY(s)) * .9;
+  c.rotation.z = steer * .018;
+}
+
+/* ---------- FX layer (confetti / coins) ---------- */
+const fx = $('#fx'), fxc = fx.getContext('2d'); let parts = [];
+function sizeFx() { fx.width = innerWidth * Math.min(devicePixelRatio, 2); fx.height = innerHeight * Math.min(devicePixelRatio, 2); }
+function burst(x, y, n = 40, emoji) {
+  const cols = ['#00a651', '#ffffff', '#e63946', '#ffcf4a', '#4cc9f0'];
+  for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, v = 250 + Math.random() * 600; parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 250, r: Math.random() * 6, vr: (Math.random() - .5) * 12, life: 1.2 + Math.random() * .6, c: cols[i % 5], e: emoji && Math.random() < .35 ? emoji : null, w: 6 + Math.random() * 7 }); }
+}
+function stepFx(dt) {
+  const k = Math.min(devicePixelRatio, 2); fxc.setTransform(k, 0, 0, k, 0, 0); fxc.clearRect(0, 0, innerWidth, innerHeight);
+  parts = parts.filter(p => p.life > 0);
+  parts.forEach(p => { p.life -= dt; p.vy += 1400 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.r += p.vr * dt; fxc.globalAlpha = clamp(p.life, 0, 1);
+    if (p.e) { fxc.font = '22px serif'; fxc.fillText(p.e, p.x, p.y); } else { fxc.save(); fxc.translate(p.x, p.y); fxc.rotate(p.r); fxc.fillStyle = p.c; fxc.fillRect(-p.w / 2, -p.w / 4, p.w, p.w / 2); fxc.restore(); } });
+  fxc.globalAlpha = 1;
+}
+function floatText(txt, x, y, small) { const d = document.createElement('div'); d.className = 'float' + (small ? ' s' : ''); d.textContent = txt; d.style.left = x + 'px'; d.style.top = y + 'px'; document.body.appendChild(d); setTimeout(() => d.remove(), 1400); }
+function toast(html, cls = '') { const d = document.createElement('div'); d.className = 'toast glass ' + cls; d.innerHTML = html; $('#toasts').appendChild(d); setTimeout(() => d.remove(), 3300); }
+
+/* ---------- Economy, XP, quests ---------- */
+const lvlFromXp = xp => Math.floor(Math.sqrt(xp / 60)) + 1;
+const xpForLvl = l => (l - 1) * (l - 1) * 60;
+function addCash(n) { G.cash += n; save(); }
+function addXp(n) {
+  const before = lvlFromXp(G.xp); G.xp += n; const after = lvlFromXp(G.xp);
+  if (after > before) { const bonus = 2500 * after; addCash(bonus); Sfx.level(); burst(innerWidth / 2, innerHeight / 3, 120, '⭐'); toast(`🆙 LEVEL ${after}! +${money(bonus)}`, ''); }
+}
+const QDEFS = {
+  correct: { t: n => `Answer ${n} questions correctly`, base: 5, step: 5, rew: n => n * 400 },
+  combo: { t: n => `Hit a ${n}x combo`, base: 3, step: 2, rew: n => n * 700 },
+  km: { t: n => `Drive ${n} km`, base: 2, step: 2, rew: n => n * 800 },
+  coins: { t: n => `Collect ${n} coins on the road`, base: 15, step: 10, rew: n => n * 70 },
+  fill: { t: n => `Nail ${n} fill-in-the-blank answers`, base: 2, step: 2, rew: n => n * 900 },
+  gen: { t: () => 'Generate questions from your notes', base: 1, step: 0, rew: () => 1500, fixed: 1 },
+  rsheet: { t: () => 'Review your Study Sheet', base: 1, step: 0, rew: () => 2000, fixed: 1 },
+  rguide: { t: () => 'Review your Study Guide', base: 1, step: 0, rew: () => 2500, fixed: 1 }
+};
+let qid = 0;
+function mkQuest(k) { const d = QDEFS[k], tier = G.tiers[k] || 0, target = d.base + d.step * tier; return { id: Date.now() + (qid++), k, target, reward: d.rew(target), progress: 0, claimed: false }; }
+function ensureQuests() {
+  if (!G.quests) G.quests = ['correct', 'combo', 'km', 'rsheet', 'coins'].map(mkQuest);
+}
+function qEvent(k, n = 1, max = false) {
+  ensureQuests(); let hit = false;
+  G.quests.forEach(q => { if (q.k !== k || q.claimed) return; const before = q.progress; q.progress = max ? Math.max(q.progress, n) : q.progress + n; if (before < q.target && q.progress >= q.target) { hit = true; } });
+  if (hit) { toast('🎯 Quest complete! Claim it in Quests', ''); Sfx.coin(); }
+  save();
+}
+function claimQuest(id) {
+  const i = G.quests.findIndex(q => q.id === id); const q = G.quests[i]; if (!q || q.progress < q.target || q.claimed) return;
+  addCash(q.reward); addXp(40); Sfx.ding(5); burst(innerWidth / 2, innerHeight / 2, 80, '🪙'); toast(`🎯 +${money(q.reward)}`, '');
+  const d = QDEFS[q.k]; G.tiers[q.k] = (G.tiers[q.k] || 0) + 1;
+  let nk = q.k; if (d.fixed) { const active = G.quests.map(x => x.k); const pool = ['correct', 'combo', 'km', 'coins', 'fill'].filter(k => !active.includes(k)); nk = pool.length ? pool[Math.floor(Math.random() * pool.length)] : 'correct'; }
+  G.quests[i] = mkQuest(nk); save(); renderPanel(); updateHud();
+}
+
+/* =====================================================================
+   HUD
+===================================================================== */
+const cashEl = $('#cashv'); let shownCash = G.cash;
+function updateHud() {
+  const l = lvlFromXp(G.xp); $('#lvlv').textContent = l;
+  $('#xpbar').style.width = (100 * (G.xp - xpForLvl(l)) / (xpForLvl(l + 1) - xpForLvl(l))) + '%';
+  $('#streakv').textContent = G.streakDays || 1;
+  $('#mute').textContent = G.mute ? '🔇' : '🔊';
+  $('#carname').textContent = carById(G.car).name;
+}
+function tickCash(dt) { shownCash = Math.abs(G.cash - shownCash) < 1 ? G.cash : shownCash + (G.cash - shownCash) * Math.min(1, dt * 8); cashEl.textContent = money(shownCash); }
+function setCombo(n) { Game.combo = n; $('#combov').textContent = n; $('#combo').classList.toggle('on', n >= 2); G.bestCombo = Math.max(G.bestCombo, n); qEvent('combo', n, true); }
+function showZone(i) { const z = ZONES[i]; $('#zname').textContent = z.name; $('#zsub').textContent = '🇮🇹 ' + z.sub; const el = $('#zone'); el.classList.add('on'); clearTimeout(showZone.t); showZone.t = setTimeout(() => el.classList.remove('on'), 3600); }
+
+/* =====================================================================
+   Question flow
+===================================================================== */
+const qwrap = $('#qwrap'), qcard = $('#qcard');
+function askQuestion() {
+  const q = Quiz.next(); if (!q) { Game.qt = 0; return; }
+  Game.mode = 'question'; Game.curQ = q; Game.qLocked = false;
+  qwrap.hidden = false; $('#touch').classList.remove('on');
+  const typeLab = { mc: '🔤 Multiple choice', tf: '⚖️ True / False', fill: '✍️ Fill it in' }[q.type];
+  const mult = carById(G.car).mult; const reward = rewardFor();
+  let body = '';
+  if (q.type === 'mc') body = `<div class="opts">${q.options.map((o, i) => `<button class="opt" data-i="${i}"><kbd>${i + 1}</kbd>${esc(o)}</button>`).join('')}</div>`;
+  else if (q.type === 'tf') body = `<div class="opts tf"><button class="opt" data-i="1"><kbd>T</kbd>✅ True</button><button class="opt" data-i="0"><kbd>F</kbd>❌ False</button></div>`;
+  else body = `<div class="row"><input type="text" id="fillin" autocomplete="off" placeholder="Type your answer… (${esc(q.hint)})"><button class="btn go" id="fillgo">Go</button></div>`;
+  qcard.innerHTML = `<div class="meta"><span class="chip y">${typeLab}</span><span class="chip">${esc(q.topic || 'Your notes')}</span><span class="chip g" style="margin-left:auto">💵 ${money(reward)}</span></div><div class="prompt">${esc(q.prompt)}</div>${body}<div id="fbk"></div>`;
+  if (q.type === 'fill') setTimeout(() => $('#fillin') && $('#fillin').focus(), 50);
+}
+function rewardFor() { return Math.round(1000 * carById(G.car).mult * (1 + Math.min(Game.combo, 10) * .1) / 10) * 10; }
+function answer(val) {
+  if (Game.qLocked) return; const q = Game.curQ; Game.qLocked = true; Game.runStats.total++; G.answered++;
+  let ok, shown;
+  if (q.type === 'mc') { ok = q.options[val] === q.answer; shown = q.options[val]; }
+  else if (q.type === 'tf') { ok = (val === 1) === q.answer; }
+  else { ok = fillOk(val, q.answer); }
+  // mark buttons
+  if (q.type !== 'fill') $$('.opt', qcard).forEach(b => { b.disabled = true; const i = +b.dataset.i; const correctI = q.type === 'mc' ? q.options.indexOf(q.answer) : (q.answer ? 1 : 0); if (i === correctI) b.classList.add('ok'); else if (i === val) b.classList.add('bad'); });
+  else { $('#fillin').disabled = true; $('#fillgo').disabled = true; }
+  const fb = $('#fbk'), cx = innerWidth / 2, cy = innerHeight - 120;
+  if (ok) {
+    Game.runStats.correct++; G.correct++; setCombo(Game.combo + 1);
+    const r = rewardFor(); addCash(r); addXp(12 + Game.combo * 2); qEvent('correct'); if (q.type === 'fill') qEvent('fill');
+    Sfx.ding(Game.combo); Game.boost = 1.6; Game.shake = .5; burst(cx, cy, 55, '🪙'); floatText('+' + money(r), cx - 50, cy - 90);
+    const words = ['Perfetto!', 'Bravissimo!', 'Magnifico!', 'Fantastico!', 'Che bello!', 'Mamma mia!', 'Ottimo!'];
+    fb.innerHTML = `<div class="fb ok"><b class="big">✅ ${words[Math.floor(Math.random() * words.length)]} +${money(r)}</b>${Game.combo >= 3 ? `🔥 ${Game.combo} in a row! Your ${carById(G.car).name} roars!` : ''}</div>`;
+    if (Game.combo > 0 && Game.combo % 5 === 0) setTimeout(crate, 700);
+    setTimeout(() => { if (Game.mode === 'question' && Game.curQ === q) resume(); }, Game.combo % 5 === 0 ? 2600 : 1500);
+  } else {
+    setCombo(0); Sfx.wrong(); Quiz.retry(q); Game.shake = .25;
+    const t = q.topic || 'Your notes'; G.missed[t] = (G.missed[t] || 0) + 1;
+    const ans = q.type === 'tf' ? (q.answer ? 'True' : 'False') : q.answer;
+    fb.innerHTML = `<div class="fb bad"><b class="big">❌ Not quite — answer: ${esc(ans)}</b>${esc(q.explain)}<div style="margin-top:6px" class="muted">I'll bring this one back soon so it sticks 💪</div><div class="row" style="margin-top:10px"><button class="btn go" id="cont">Continue ▶ (Space)</button></div></div>`;
+  }
+  save(); updateHud();
+}
+function crate() {
+  const m = carById(G.car).mult, opts = [500, 1000, 2000, 3000, 5000, 10000], w = [30, 28, 20, 12, 7, 3];
+  let r = Math.random() * 100, i = 0; for (; i < w.length; i++) { r -= w[i]; if (r < 0) break; } const amt = Math.round(opts[Math.min(i, 5)] * m);
+  addCash(amt); Sfx.crate(); burst(innerWidth / 2, innerHeight / 2, 120, '🎁'); toast(`🎁 MYSTERY CRATE! +${money(amt)}`, '');
+}
+function resume() { qwrap.hidden = true; Game.mode = 'drive'; Game.curQ = null; Game.qt = 0; $('#touch').classList.add('on'); }
+qcard.addEventListener('click', e => {
+  const b = e.target.closest('.opt'); if (b && !b.disabled) return answer(+b.dataset.i);
+  if (e.target.id === 'cont') resume();
+  if (e.target.id === 'fillgo') { const v = $('#fillin').value; if (v.trim()) answer(v); }
+});
+addEventListener('keydown', e => {
+  if (!$('#modal').hidden) return;
+  if (Game.mode === 'question') {
+    const q = Game.curQ;
+    if (q.type === 'fill' && !Game.qLocked) { if (e.key === 'Enter') { const v = $('#fillin').value; if (v.trim()) answer(v); } return; }
+    if (!Game.qLocked) { if (q.type === 'mc' && /^[1-4]$/.test(e.key)) answer(+e.key - 1); if (q.type === 'tf') { if (/^[tT1]$/.test(e.key)) answer(1); if (/^[fF2]$/.test(e.key)) answer(0); } }
+    else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if ($('#cont')) resume(); }
+    return;
+  }
+  if (Game.mode === 'drive') {
+    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') Game.input.l = 1;
+    if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') Game.input.r = 1;
+    if (e.key === 'Escape') pitStop();
+  }
+});
+addEventListener('keyup', e => {
+  if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') Game.input.l = 0;
+  if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') Game.input.r = 0;
+});
+// touch / pointer steering
+let dragging = false;
+canvas.addEventListener('pointerdown', e => { if (Game.mode === 'drive') { dragging = true; steerTo(e.clientX); } });
+addEventListener('pointermove', e => { if (dragging && Game.mode === 'drive') steerTo(e.clientX); });
+addEventListener('pointerup', () => dragging = false);
+const steerTo = x => { Game.tgtOff = clamp((x / innerWidth - .5) * 2 * 6.5, -5.6, 5.6); };
+[['tl', 'l'], ['tr', 'r']].forEach(([id, k]) => { const b = $('#' + id); b.addEventListener('pointerdown', e => { e.preventDefault(); Game.input[k] = 1; }); ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => b.addEventListener(ev, () => Game.input[k] = 0)); });
+
+/* =====================================================================
+   Modes
+===================================================================== */
+function startDrive() {
+  Sfx.init();
+  if (!STUDY) { toast('Using the sample notes so you can start right away 🏛️'); loadSample('rome', true); if (!STUDY) return; }
+  if (Game.preview) setCar(G.car);
+  Game.mode = 'drive'; Game.qt = 0; Game.speed = 0; Game.boost = 0; setCombo(0); Game.runStats = { correct: 0, total: 0 }; Game.zone = -1;
+  $('#hub').classList.add('hide'); ['qtimer', 'speedo', 'pit'].forEach(i => $('#' + i).classList.remove('hide'));
+  $('#touch').classList.add('on'); $('#cash').style.top = '14px';
+  Quiz.reset();
+}
+function pitStop() {
+  if (Game.mode === 'question') qwrap.hidden = true;
+  Game.mode = 'hub'; $('#hub').classList.remove('hide'); ['qtimer', 'speedo', 'pit'].forEach(i => $('#' + i).classList.add('hide'));
+  $('#touch').classList.remove('on'); $('#combo').classList.remove('on'); $('#zone').classList.remove('on'); $('#speedfx').classList.remove('on');
+  Game.off = 0; Game.tgtOff = 0; positionCar(0);
+  const r = Game.runStats; if (r.total) toast(`🏁 Pit stop! ${r.correct}/${r.total} correct`);
+  renderPanel();
+}
+$('#driveBtn').onclick = startDrive; $('#pit').onclick = pitStop;
+$('#mute').onclick = () => { Sfx.init(); G.mute = !G.mute; updateHud(); save(); };
+
+/* =====================================================================
+   Hub panel
+===================================================================== */
+let TAB = 'study';
+const SAMPLES = {
+  rome: { name: '🏛️ Ancient Rome (sample)', text: `# The Roman Republic
+The Roman Republic was founded in 509 BC after the Romans overthrew the last Etruscan king, Tarquin the Proud. A republic is a government in which power belongs to elected officials rather than a monarch.
+
+## Government
+The Senate was a council of about 300 aristocrats that advised the magistrates and controlled public finances. Consuls were the two highest elected officials, who served for one year and led the army. A tribune was an official who protected the rights of ordinary citizens called plebeians. The plebeians were commoners who fought for political equality for over 200 years. The Twelve Tables, written in 450 BC, were the first written code of Roman law.
+
+## Expansion
+Rome defeated Carthage in the Punic Wars, which lasted from 264 BC to 146 BC. Hannibal crossed the Alps with war elephants in 218 BC to attack Rome. Scipio Africanus finally beat Hannibal at the Battle of Zama in 202 BC. After the wars, Rome controlled the entire Mediterranean Sea, which the Romans called Mare Nostrum.
+
+## Fall of the Republic
+Julius Caesar crossed the Rubicon River in 49 BC and started a civil war. Caesar became dictator for life in 44 BC, and he was assassinated on the Ides of March by senators led by Brutus and Cassius. Caesar's adopted heir Octavian defeated Mark Antony and Cleopatra at the Battle of Actium in 31 BC. In 27 BC the Senate gave Octavian the title Augustus, and he became the first Roman emperor.
+
+## Roman Engineering
+An aqueduct is a bridge-like structure that carried fresh water into Roman cities. Roman concrete allowed builders to create huge domes, such as the Pantheon. The Colosseum, completed in 80 AD, could hold about 50,000 spectators. Roman roads, like the Via Appia built in 312 BC, connected the empire and helped armies move quickly.` },
+  bio: { name: '🧬 Cell Biology (sample)', text: `# Cell Biology
+## Cell basics
+A cell is the smallest unit of life that can carry out all life processes. The cell theory states that all living things are made of cells and that all cells come from existing cells. Prokaryotic cells have no nucleus, while eukaryotic cells have a nucleus and other organelles.
+
+## Organelles
+The nucleus is the organelle that stores the cell's DNA and controls its activities. Mitochondria are organelles that produce ATP, the main energy currency of the cell, through cellular respiration. Ribosomes are tiny structures that build proteins by reading instructions from RNA. The endoplasmic reticulum is a network of membranes that helps make and transport proteins and lipids. The Golgi apparatus packages and ships proteins to where they are needed. Lysosomes contain enzymes that break down waste and worn-out cell parts.
+
+## Plant cells
+Chloroplasts are organelles where photosynthesis happens, turning sunlight, water and carbon dioxide into glucose and oxygen. A cell wall made of cellulose gives plant cells a rigid shape. The large central vacuole stores water and can take up to 90% of a plant cell's volume.
+
+## Cell division
+Mitosis is the process in which one cell divides into two identical daughter cells. The phases of mitosis are prophase, metaphase, anaphase, and telophase. Humans have 46 chromosomes in most body cells, but gametes have only 23 chromosomes.` }
+};
+function addMaterial(name, text) { text = text.trim(); if (text.length < 40) { toast('That is too short – add a few sentences 📝'); return false; } G.mats.push({ id: Date.now() + Math.random(), name, text, on: true }); save(); return true; }
+function generate(silent) {
+  const parts = G.mats.filter(m => m.on); if (!parts.length) { toast('Add some notes first 📚'); return; }
+  const res = buildStudy(parts);
+  if (res.error) { STUDY = null; if (!silent) toast('⚠️ ' + res.error); return; }
+  STUDY = res; STUDY.hash = hash(parts.map(p => p.text).join('|')); Quiz.reset();
+  if (!silent) { qEvent('gen'); Sfx.ding(3); burst(innerWidth * .7, innerHeight * .4, 70, '✨'); toast(`✨ ${res.stats.q} questions ready! Sheet & guide built too.`); }
+  renderPanel();
+}
+function loadSample(id, quiet) { const s = SAMPLES[id]; if (!G.mats.some(m => m.name === s.name)) addMaterial(s.name, s.text); generate(quiet); }
+
+async function readFile(f) {
+  const ext = f.name.split('.').pop().toLowerCase();
+  if (ext === 'pdf') {
+    if (!window.pdfjsLib) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    const pdf = await window.pdfjsLib.getDocument({ data: await f.arrayBuffer() }).promise; let out = '';
+    for (let i = 1; i <= pdf.numPages; i++) { const pg = await pdf.getPage(i); const tc = await pg.getTextContent(); let line = ''; tc.items.forEach(it => { line += it.str + (it.hasEOL ? '\n' : ' '); }); out += line + '\n\n'; }
+    return out;
+  }
+  if (ext === 'docx') {
+    if (!window.JSZip) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js');
+    const z = await window.JSZip.loadAsync(await f.arrayBuffer()); const xml = await z.file('word/document.xml').async('string');
+    return xml.replace(/<\/w:p>/g, '\n\n').replace(/<w:tab\/>/g, ' ').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+  }
+  let t = await f.text();
+  if (ext === 'html' || ext === 'htm') t = t.replace(/<(script|style)[\s\S]*?<\/\1>/gi, '').replace(/<\/(p|div|h\d|li|br)>/gi, '\n\n').replace(/<[^>]+>/g, '');
+  if (ext === 'rtf') t = t.replace(/\\par[d]?/g, '\n').replace(/\{\\[^}]*\}/g, '').replace(/\\[a-z]+-?\d* ?/g, '');
+  return t;
+}
+const loadScript = src => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('Could not load ' + src)); document.head.appendChild(s); });
+async function handleFiles(files) {
+  for (const f of files) {
+    try { toast(`📎 Reading ${esc(f.name)}…`); const t = await readFile(f); if (addMaterial(f.name, t)) toast(`✅ Added ${esc(f.name)}`); }
+    catch (e) { toast('⚠️ Could not read ' + esc(f.name) + ' (' + esc(e.message) + ')'); }
+  }
+  renderPanel();
+}
+
+function renderStudy() {
+  const mats = G.mats.map(m => `<div class="mat"><input type="checkbox" data-act="toggle" data-id="${m.id}" ${m.on ? 'checked' : ''}><b>${esc(m.name)}</b><small>${m.text.split(/\s+/).length} words</small><button class="btn" data-act="del" data-id="${m.id}" title="Remove">🗑</button></div>`).join('');
+  const st = STUDY ? `<div class="chips"><span class="chip g">❓ ${STUDY.stats.q} questions</span><span class="chip y">🔑 ${STUDY.sheet.keyTerms.length} key terms</span><span class="chip">📖 ${STUDY.guide.sections.length} guide sections</span></div>` : '';
+  return `<h2>📚 Your study stuff</h2>
+  <div class="tip">1️⃣ Add notes or files → 2️⃣ Generate → 3️⃣ Hit <b>DRIVE</b>. Every <b>1K</b> (≈15 seconds) a question pops up. Right answers = 💵 for new <b>Alfa Romeos</b>!</div>
+  <textarea id="notes" placeholder="Paste your notes here… (headings, bullet points and “X is …” definitions work best)"></textarea>
+  <div class="row" style="margin-top:8px"><input type="text" id="noteName" placeholder="Name (optional)"><button class="btn" data-act="addnotes">➕ Add</button></div>
+  <label class="drop" id="drop">📎 Drop files here or <u>browse</u><br><small class="muted">.txt .md .pdf .docx .html .csv</small><input type="file" id="file" multiple accept=".txt,.md,.markdown,.csv,.pdf,.docx,.json,.html,.htm,.rtf"></label>
+  <div class="row wrap"><span class="muted">Try a sample:</span><button class="btn" data-act="sample" data-id="rome">🏛️ Ancient Rome</button><button class="btn" data-act="sample" data-id="bio">🧬 Cell Biology</button></div>
+  <h3 style="margin-top:14px">Materials</h3>${mats || '<p class="muted">Nothing yet. Add some notes above 👆</p>'}
+  <button class="btn go big" data-act="generate" style="margin-top:10px">✨ Generate questions, sheet &amp; guide</button>${st}
+  ${STUDY ? '<button class="btn gold big" data-act="drive" style="margin-top:8px">🏁 Start driving!</button>' : ''}`;
+}
+function needStudy() { return `<h2>Nothing here yet</h2><p class="muted">Add notes in the <b>Study</b> tab and hit Generate – then this fills up automatically.</p><button class="btn go" data-act="tab" data-id="study">📚 Go to Study</button>`; }
+function mdSheet() { const s = STUDY.sheet; return `# Study Sheet\n\n## Key terms\n${s.keyTerms.map(t => `- **${t.term}** – ${t.def}`).join('\n')}\n\n## Must-know facts\n${s.facts.map((f, i) => `${i + 1}. ${f}`).join('\n')}\n\n## Numbers & dates\n${s.numbers.map(f => `- ${f}`).join('\n')}\n\n## Flashcards\n${s.cards.map(c => `- Q: ${c.q}\n  A: ${c.a}`).join('\n')}\n`; }
+function mdGuide() { const g = STUDY.guide; return `# ${g.title}\n\n**Big ideas:** ${g.big.join(', ')}\n\n` + g.sections.map((s, i) => `## ${i + 1}. ${s.title}\n${s.summary.map(x => '- ' + x).join('\n')}\n\n**Key terms:** ${s.terms.join(', ')}\n\n**Check yourself**\n${s.qs.map(q => `- ${q.prompt.replace(/\n/g, ' ')} → *${q.type === 'tf' ? (q.answer ? 'True' : 'False') : q.answer}*`).join('\n')}\n\n**Go deeper**\n${s.deeper.map(d => '- ' + d).join('\n')}\n`).join('\n'); }
+function renderSheet() {
+  if (!STUDY) return needStudy(); const s = STUDY.sheet; const done = G.reviewed.sheet === STUDY.hash;
+  return `<h2>📝 Study Sheet</h2><p class="muted">Cheat-sheet built from your notes. Skim it, then go drive! 🏎️</p>
+  <div class="card"><h3>🔑 Key terms</h3><dl>${s.keyTerms.map(t => `<dt>${esc(t.term)}</dt><dd>${esc(t.def)}</dd>`).join('')}</dl></div>
+  <div class="card"><h3>⭐ Must-know facts</h3><ol>${s.facts.map(f => `<li>${esc(f)}</li>`).join('')}</ol></div>
+  ${s.numbers.length ? `<div class="card"><h3>🔢 Numbers &amp; dates</h3><ul>${s.numbers.map(f => `<li>${esc(f)}</li>`).join('')}</ul></div>` : ''}
+  ${s.cards.length ? `<div class="card"><h3>🃏 Flashcards</h3><div class="flips">${s.cards.map(c => `<div class="flip" data-act="flip"><div class="q">${esc(c.q)}</div><div class="a">${esc(c.a)}</div></div>`).join('')}</div></div>` : ''}
+  <div class="row wrap noprint"><button class="btn gold" data-act="review" data-id="sheet" ${done ? 'disabled' : ''}>${done ? '✅ Reviewed' : '✅ I reviewed this (+$2,000)'}</button><button class="btn" data-act="dl" data-id="sheet">⬇ Download .md</button><button class="btn" data-act="print">🖨 Print</button></div>`;
+}
+function renderGuide() {
+  if (!STUDY) return needStudy(); const g = STUDY.guide; const done = G.reviewed.guide === STUDY.hash;
+  const weak = Object.entries(G.missed).sort((a, b) => b[1] - a[1]).slice(0, 3);
+  return `<h2>📖 ${esc(g.title)}</h2>
+  <div class="card"><h3>🧠 Big ideas</h3><div class="chips">${g.big.map(b => `<span class="chip y">${esc(b)}</span>`).join('')}</div>
+  <h3 style="margin-top:10px">🗺️ Your plan</h3><ol><li>Skim each section below (2 min)</li><li>Try the “Check yourself” questions</li><li>Drive &amp; answer 20 questions – wrong ones come back 🔁</li></ol>
+  ${weak.length ? `<h3>🎯 Your weak spots</h3><div class="chips">${weak.map(([t, n]) => `<span class="chip r">${esc(t)} · ${n} missed</span>`).join('')}</div>` : ''}</div>
+  ${g.sections.map((s, i) => `<details ${i === 0 ? 'open' : ''}><summary>${i + 1}. ${esc(s.title)}</summary><div>
+    <ul>${s.summary.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+    <div class="chips">${s.terms.map(t => `<span class="chip g">${esc(t)}</span>`).join('')}</div>
+    ${s.qs.length ? `<b>🧪 Check yourself</b>${s.qs.map(q => `<details><summary>${esc(q.prompt.replace(/\n/g, ' ')).slice(0, 220)}</summary><div><b>Answer:</b> ${esc(q.type === 'tf' ? (q.answer ? 'True' : 'False') : q.answer)}</div></details>`).join('')}` : ''}
+    <b>💭 Go deeper</b><ul>${s.deeper.map(d => `<li>${esc(d)}</li>`).join('')}</ul></div></details>`).join('')}
+  <div class="row wrap noprint" style="margin-top:10px"><button class="btn gold" data-act="review" data-id="guide" ${done ? 'disabled' : ''}>${done ? '✅ Reviewed' : '✅ I reviewed this (+$2,500)'}</button><button class="btn" data-act="dl" data-id="guide">⬇ Download .md</button><button class="btn" data-act="print">🖨 Print</button></div>`;
+}
+function renderGarage() {
+  const sel = Game.preview || G.car;
+  return `<h2>🏎️ Garage <span class="muted" style="font-size:14px">– Alfa Romeo collection</span></h2><p class="muted">Faster cars earn more per correct answer (<b>x</b> multiplier).</p>
+  ${CARS.map(c => { const own = G.owned.includes(c.id), eq = G.car === c.id;
+    return `<div class="car ${sel === c.id ? 'sel' : ''}" data-act="preview" data-id="${c.id}"><div><b>${esc(c.name)}</b> <span class="muted">${c.year}</span><div class="muted" style="font-size:13px">${esc(c.blurb)}</div>
+    <div class="st"><span>Power</span><i style="width:${c.power}%"></i><span>Grip</span><i style="width:${c.grip}%"></i></div><div class="tag">💵 x${c.mult} per answer · ${esc(c.paint)}</div></div>
+    <div style="text-align:right;align-self:center">${eq ? '<span class="chip g">✓ Driving</span>' : own ? `<button class="btn go" data-act="equip" data-id="${c.id}">Drive</button>` : `<button class="btn ${G.cash >= c.price ? 'gold' : ''}" data-act="buy" data-id="${c.id}" ${G.cash >= c.price ? '' : 'disabled'}>${money(c.price)}</button>`}</div></div>`; }).join('')}`;
+}
+function renderQuests() {
+  ensureQuests();
+  const acc = G.answered ? Math.round(100 * G.correct / G.answered) : 0;
+  return `<h2>🎯 Quests <span class="muted" style="font-size:14px">– tasks = cash</span></h2>
+  <div class="chips"><span class="chip">✅ ${G.correct} correct</span><span class="chip">🎯 ${acc}% accuracy</span><span class="chip y">⚡ best combo ${G.bestCombo}</span><span class="chip">🛣️ ${G.km.toFixed(1)} km</span><span class="chip">🪙 ${G.coins}</span></div>
+  ${G.quests.map(q => { const d = QDEFS[q.k], pct = Math.min(100, 100 * q.progress / q.target), done = q.progress >= q.target;
+    return `<div class="quest ${done ? 'done' : ''}"><div class="row"><b style="flex:1">${esc(d.t(q.target))}</b><span class="chip g">${money(q.reward)}</span></div><div class="bar"><i style="width:${pct}%"></i></div><div class="row"><small class="muted">${Math.min(Math.floor(q.progress), q.target)} / ${q.target}</small><span style="flex:1"></span>${done ? `<button class="btn gold" data-act="claim" data-id="${q.id}">Claim!</button>` : (q.k === 'rsheet' ? '<button class="btn" data-act="tab" data-id="sheet">Open sheet</button>' : q.k === 'rguide' ? '<button class="btn" data-act="tab" data-id="guide">Open guide</button>' : q.k === 'gen' ? '<button class="btn" data-act="tab" data-id="study">Go</button>' : '')}</div></div>`; }).join('')}
+  <p class="muted">Tip: reviewing your sheet &amp; guide also pays out. Studying literally buys supercars 😎</p>`;
+}
+function renderPanel() {
+  $$('#nav button[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === TAB));
+  const el = $('#panel'); const keep = el.scrollTop; const nt = $('#notes') ? $('#notes').value : '', nn = $('#noteName') ? $('#noteName').value : '';
+  el.innerHTML = { study: renderStudy, sheet: renderSheet, guide: renderGuide, garage: renderGarage, quests: renderQuests }[TAB]();
+  if ($('#notes')) { $('#notes').value = nt; $('#noteName').value = nn; }
+  el.scrollTop = keep;
+  const f = $('#file'); if (f) f.onchange = () => handleFiles([...f.files]);
+  const d = $('#drop'); if (d) { ['dragenter', 'dragover'].forEach(ev => d.addEventListener(ev, e => { e.preventDefault(); d.classList.add('over'); })); ['dragleave', 'drop'].forEach(ev => d.addEventListener(ev, e => { e.preventDefault(); d.classList.remove('over'); })); d.addEventListener('drop', e => handleFiles([...e.dataTransfer.files])); }
+}
+function setTab(t) {
+  TAB = t; if (t !== 'garage' && Game.preview) setCar(G.car);
+  if (t === 'garage' && !Game.preview) { /* keep equipped */ }
+  renderPanel();
+}
+$('#nav').addEventListener('click', e => { const b = e.target.closest('button[data-tab]'); if (b) { Sfx.init(); Sfx.click(); setTab(b.dataset.tab); } });
+$('#panel').addEventListener('change', e => { if (e.target.dataset.act === 'toggle') { const m = G.mats.find(x => String(x.id) === e.target.dataset.id); if (m) { m.on = e.target.checked; save(); } } });
+$('#panel').addEventListener('click', e => {
+  const a = e.target.closest('[data-act]'); if (!a || a.tagName === 'INPUT') return; const act = a.dataset.act, id = a.dataset.id; Sfx.init();
+  if (act === 'addnotes') { const t = $('#notes').value, n = $('#noteName').value.trim() || 'My notes ' + (G.mats.length + 1); if (addMaterial(n, t)) { $('#notes').value = ''; $('#noteName').value = ''; renderPanel(); toast('📝 Notes added – hit Generate!'); } }
+  else if (act === 'sample') { loadSample(id); }
+  else if (act === 'generate') { a.innerHTML = '<span class="spin">☕</span> Brewing espresso…'; setTimeout(() => generate(), 400); }
+  else if (act === 'del') { G.mats = G.mats.filter(m => String(m.id) !== id); save(); renderPanel(); }
+  else if (act === 'drive') startDrive();
+  else if (act === 'tab') setTab(id);
+  else if (act === 'flip') a.classList.toggle('show');
+  else if (act === 'print') window.print();
+  else if (act === 'dl') { const blob = new Blob([id === 'sheet' ? mdSheet() : mdGuide()], { type: 'text/markdown' }); const u = URL.createObjectURL(blob), l = document.createElement('a'); l.href = u; l.download = id === 'sheet' ? 'study-sheet.md' : 'study-guide.md'; l.click(); setTimeout(() => URL.revokeObjectURL(u), 2000); }
+  else if (act === 'review') { if (G.reviewed[id] === STUDY.hash) return; G.reviewed[id] = STUDY.hash; const amt = id === 'sheet' ? 2000 : 2500; addCash(amt); addXp(30); qEvent(id === 'sheet' ? 'rsheet' : 'rguide'); Sfx.ding(4); burst(innerWidth * .6, innerHeight * .5, 70, '🪙'); toast(`📚 Nice studying! +${money(amt)}`); renderPanel(); }
+  else if (act === 'preview') { if (Game.preview !== id) { setCar(id, true); Game.orbit = 0; renderPanel(); } }
+  else if (act === 'equip') { e.stopPropagation(); G.car = id; setCar(id); save(); updateHud(); Sfx.click(); renderPanel(); }
+  else if (act === 'buy') { e.stopPropagation(); const c = carById(id); if (G.cash >= c.price && !G.owned.includes(id)) { G.cash -= c.price; G.owned.push(id); G.car = id; setCar(id); save(); updateHud(); Sfx.buy(); burst(innerWidth * .35, innerHeight * .5, 140, '🎉'); toast(`🎉 You bought the ${esc(c.name)}!`); renderPanel(); } }
+  else if (act === 'claim') claimQuest(+id);
+});
+
+function modal(html) { const m = $('#modal'); m.innerHTML = `<div class="box glass">${html}</div>`; m.hidden = false; }
+function dailyBonus() {
+  const t = today(); if (G.lastDay === t) return;
+  const gap = G.lastDay ? dayNum(t) - dayNum(G.lastDay) : 99; G.streakDays = gap === 1 ? G.streakDays + 1 : 1; G.lastDay = t;
+  const amt = 2000 * Math.min(G.streakDays, 7); save();
+  setTimeout(() => { modal(`<div class="em">🇮🇹</div><h2>Buongiorno!</h2><p>${G.streakDays > 1 ? `🔥 <b>${G.streakDays}-day streak!</b> Keep it going.` : 'Welcome to <b>Corsa Studio</b>.'}</p><p>Study → answer → earn → buy Alfas.<br>Daily bonus: <b style="color:#b9ffd1">${money(amt)}</b></p><button class="btn go big" id="claimDaily">Grazie! 💵</button>`);
+    $('#claimDaily').onclick = () => { addCash(amt); Sfx.init(); Sfx.ding(4); burst(innerWidth / 2, innerHeight / 2, 100, '🪙'); $('#modal').hidden = true; updateHud(); }; }, 500);
+}
+
+/* =====================================================================
+   Main loop
+===================================================================== */
+const clock = new THREE.Clock(); let lastS = 0, viewOff = 0;
+const camPos = new THREE.Vector3(), lookT = new THREE.Vector3(), tmpV = new THREE.Vector3();
+function resize() {
+  const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); sizeFx();
+}
+addEventListener('resize', resize); resize();
+
+function frame() {
+  const dt = Math.min(clock.getDelta(), .05); Game.t += dt;
+  const driving = Game.mode === 'drive', stopped = Game.mode === 'question';
+  const cd = Game.carDef;
+  // speed
+  const target = driving ? cd.speed + Game.boost * 26 : 0;
+  Game.speed += (target - Game.speed) * Math.min(1, dt * (driving ? 1.6 : 3));
+  if (Game.speed < .05) Game.speed = 0;
+  Game.boost = Math.max(0, Game.boost - dt * .55);
+  if (Game.mode !== 'hub') {
+    Game.s += Game.speed * dt; G.km += Game.speed * dt / 1000; if (driving && Game.speed > 5) qEvent('km', Game.speed * dt / 1000);
+    // steering
+    const k = (Game.input.r - Game.input.l); if (k) Game.tgtOff = clamp(Game.tgtOff + k * dt * 11, -5.6, 5.6);
+    Game.off += (Game.tgtOff - Game.off) * Math.min(1, dt * 6);
+    // question timer
+    if (driving) { Game.qt += dt; if (Game.qt >= QTIME) { Game.qt = 0; askQuestion(); } }
+    // zone banner
+    const zi = zoneIdx(Game.s); if (zi !== Game.zone && Game.speed > 1) { Game.zone = zi; showZone(zi); }
+  }
+  positionCar(dt);
+  // car animation
+  const cu = Game.car.userData;
+  cu.wheels.forEach(w => { w.userData.spin.rotation.z -= Game.speed * dt / cu.S.r; if (w.userData.front) w.userData.pv.rotation.y = -(Game.tgtOff - Game.off) * .06; });
+  cu.flames.forEach((f, i) => { f.visible = Game.boost > .15; const l = 1.2 + Math.random() * 1.2; f.scale.set(l * Game.boost, 1 + Math.random() * .4, 1 + Math.random() * .4); f.position.x = -cu.L / 2 - .1 - l * Game.boost * .5; });
+  cu.body.position.y = Math.sin(Game.t * 40) * .004 * Math.min(1, Game.speed / 40);
+  // coins
+  const cx = Game.car.position.x, cz = Game.car.position.z;
+  chunks.forEach(ch => ch.coins.forEach(c => {
+    if (c.taken) { return; } c.m.rotation.y = Game.t * 4;
+    if (driving && Math.abs(c.z - cz) < 1.7 && Math.abs(c.x - cx) < 1.7) {
+      c.taken = true; c.m.visible = false; G.coins++; const amt = Math.round(50 * cd.mult); addCash(amt); qEvent('coins'); Sfx.coin();
+      floatText('+' + money(amt), innerWidth / 2 + (Math.random() - .5) * 120, innerHeight * .55, true);
+    }
+  }));
+  updateWorld(Game.s);
+  // lights / env follow
+  const p = Game.car.position;
+  sun.position.set(p.x + 45 * SUN_DIR.x * 1.3, p.y + 60, p.z + 60 * SUN_DIR.z * 2); sun.target.position.copy(p); sun.target.updateMatrixWorld();
+  sea.position.x = p.x; sea.position.z = p.z; sea.material.opacity = clamp(zoneAt(Game.s).drop / 22, 0, 1) * .92; sea.visible = sea.material.opacity > .01;
+  mountains.position.set(p.x, 0, p.z);
+  // camera
+  const hubView = Game.mode === 'hub'; const t = Game.t;
+  if (hubView) {
+    Game.orbit += dt * (TAB === 'garage' ? .5 : .16);
+    const a = Game.orbit + (TAB === 'garage' ? 2.2 : 2.7), R = TAB === 'garage' ? 8.6 : 9, hgt = TAB === 'garage' ? 2.1 : 2.4;
+    camPos.set(p.x + Math.sin(a) * R, p.y + hgt + Math.sin(t * .4) * .15, p.z + Math.cos(a) * R); camera.position.lerp(camPos, 1 - Math.exp(-dt * 4));
+    lookT.set(p.x, p.y + .7, p.z); camera.lookAt(lookT);
+    camera.fov = lerp(camera.fov, 42, 1 - Math.exp(-dt * 4));
+  } else {
+    const yaw = Game.car.rotation.y; const back = tmpV.set(Math.sin(yaw), 0, Math.cos(yaw));
+    camPos.set(p.x + back.x * 8.4 - Math.cos(yaw) * (Game.tgtOff - Game.off) * .25, p.y + 3.2, p.z + back.z * 8.4);
+    camera.position.lerp(camPos, 1 - Math.exp(-dt * 14));
+    lookT.set(p.x - back.x * 10, p.y + 1.1, p.z - back.z * 10); camera.lookAt(lookT);
+    camera.rotateZ(-(Game.tgtOff - Game.off) * .012);
+    const fov = 60 + Game.speed * .12 + Game.boost * 7; camera.fov = lerp(camera.fov, fov, 1 - Math.exp(-dt * 5));
+    if (Game.shake > 0) { Game.shake = Math.max(0, Game.shake - dt * 2.2); camera.position.x += (Math.random() - .5) * Game.shake * .35; camera.position.y += (Math.random() - .5) * Game.shake * .25; }
+  }
+  // hub: shift the car left so panel doesn't cover it
+  const wantOff = hubView && innerWidth > 820 ? innerWidth * .17 : 0; viewOff = lerp(viewOff, wantOff, 1 - Math.exp(-dt * 5));
+  if (Math.abs(viewOff) > .5) camera.setViewOffset(innerWidth, innerHeight, viewOff, 0, innerWidth, innerHeight); else camera.clearViewOffset();
+  camera.updateProjectionMatrix();
+  sky.position.copy(camera.position); clouds.position.set(camera.position.x, 0, camera.position.z); clouds.rotation.y += dt * .004;
+  sunDisc.position.copy(camera.position).add(tmpV.set(-380, 120, -1300)); sunGlow.position.copy(sunDisc.position);
+  // HUD
+  tickCash(dt);
+  if (Game.mode !== 'hub') {
+    $('#spd').textContent = Math.round(Game.speed * 2.6);
+    const sec = Math.max(0, QTIME - Game.qt); $('#qsec').textContent = (stopped ? '🧠' : Math.ceil(sec) + 's'); $('#qbar').style.width = (stopped ? 100 : 100 * Game.qt / QTIME) + '%';
+    $('#speedfx').classList.toggle('on', Game.boost > .35);
+  }
+  Sfx.engine(Game.speed, Game.mode !== 'hub');
+  stepFx(dt);
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+
+/* boot */
+ensureQuests(); updateHud(); setCar(G.car); Game.s = 400; updateWorld(Game.s); positionCar(0);
+if (G.mats.length) generate(true);
+setTab('study'); dailyBonus();
+// pre-populate for first-time visitors
+if (!G.mats.length) { /* the tip + sample buttons guide them */ }
+requestAnimationFrame(frame);
+window.__corsa = { G, Game, get STUDY() { return STUDY; }, buildStudy, askQuestion, answer, startDrive, pitStop, CARS, setTab, loadSample };
+</script>
+</body>
+</html>
