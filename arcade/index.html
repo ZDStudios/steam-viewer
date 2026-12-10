@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Arcade</title>
+<meta name="claude:search" content="A retro neon arcade cabinet menu with a console-style profile picker, profile creation with pixel avatars, and a game select shelf. The first game is a block stacking arcade game: stop the moving lights with one button, stack them to the Ticket Level for 100 tokens or keep going to the Major Prize for 1,000 tokens.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -363,8 +364,9 @@
   $("#users").addEventListener("click", (e) => {
     const del = e.target.closest("[data-del]");
     if (del && managing) {
-      const p = profiles[+del.dataset.del];
-      if (confirm(`Delete ${p.name}?`)) { profiles.splice(+del.dataset.del, 1); saveProfiles(); if (!profiles.length) managing = false; renderUsers(); }
+      // First tap arms the button, second tap deletes (no browser confirm dialogs).
+      if (!del.dataset.armed) { del.dataset.armed = "1"; del.textContent = "OK"; del.style.width = "44px"; del.style.borderRadius = "15px"; return; }
+      profiles.splice(+del.dataset.del, 1); saveProfiles(); if (!profiles.length) managing = false; renderUsers();
       return;
     }
     const u = e.target.closest(".user"); if (!u) return;
