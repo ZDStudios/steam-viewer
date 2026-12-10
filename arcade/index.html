@@ -50,7 +50,7 @@
   .user .ring { width: 132px; height: 132px; border-radius: 50%; padding: 5px; border: 4px solid transparent; transition: transform .15s, border-color .15s, box-shadow .15s; }
   .user .ring .av { width: 100%; height: 100%; border-radius: 50%; overflow: hidden; }
   .user .name { font-size: 17px; font-weight: 500; color: var(--dim); transition: color .15s; max-width: 150px; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
-  .user .tok { font-family: var(--pixel); font-size: 9px; color: var(--yellow); opacity: .8; }
+  .user .tok { font-family: var(--pixel); font-size: 9px; line-height: 1.9; text-align: center; color: var(--yellow); opacity: .8; }
   .user.sel .ring, .user:hover .ring { border-color: var(--cyan); transform: scale(1.06); box-shadow: 0 0 0 4px rgba(46,230,255,.15), 0 0 30px rgba(46,230,255,.35); animation: pulse 1.2s ease-in-out infinite; }
   .user.sel .name, .user:hover .name { color: var(--text); }
   @keyframes pulse { 50% { box-shadow: 0 0 0 7px rgba(46,230,255,.08), 0 0 40px rgba(46,230,255,.5); } }
@@ -326,10 +326,10 @@
     </div>
     <div class="side">
       <div class="prize px"><div class="k">50 IN A ROW</div><div class="v">500 TOKENS</div></div>
-      <div class="prize tk px"><div class="k">TICKET PIN</div><div class="v">+3 TOKENS</div></div>
+      <div class="prize tk px"><div class="k">TICKET PIN</div><div class="v" style="color:#ff8a1f">+3 TICKETS</div></div>
       <div class="panel px"><div class="k">STREAK</div><div class="v" id="lbLvl">--</div></div>
       <div class="panel px"><div class="k">BEST STREAK</div><div class="v" id="lbBest">0</div></div>
-      <div class="panel px"><div class="k">TOKENS</div><div class="v" id="lbTok" style="color:var(--yellow)">0</div></div>
+      <div class="panel px"><div class="k">TOKENS / TICKETS</div><div class="v"><span id="lbTok" style="color:var(--yellow)">0</span> <span style="color:var(--dim)">/</span> <span id="lbTix" style="color:#ff8a1f">0</span></div></div>
       <div>
         <div class="bigbtn" id="lbBtn"></div>
         <div class="btncap">PICK &nbsp;[SPACE]</div>
@@ -438,7 +438,7 @@
         <span class="del" data-del="${i}">X</span>
         <div class="ring"><div class="av">${avatarHTML(p.avatar)}</div></div>
         <div class="name">${esc(p.name)}</div>
-        <div class="tok">${fmt(p.tokens)} TOKENS</div>
+        <div class="tok">${fmt(p.tokens)} TOKENS<br><span style="color:#ff8a1f">${fmt(p.tickets || 0)} TICKETS</span></div>
       </button>`).join("") + `
       <button class="user add" data-i="add">
         <div class="ring"><div class="av"><div class="plus"></div></div></div>
@@ -504,7 +504,7 @@
     const name = $("#nameIn").value.trim();
     if (!name) { $("#addErr").textContent = "Enter a name."; return; }
     if (profiles.some((p) => p.name.toLowerCase() === name.toLowerCase())) { $("#addErr").textContent = "That name is taken."; return; }
-    profiles.push({ id: Date.now().toString(36), name, avatar: pickAv, tokens: 0, created: Date.now() });
+    profiles.push({ id: Date.now().toString(36), name, avatar: pickAv, tokens: 0, tickets: 0, created: Date.now() });
     saveProfiles(); closeAdd(); psIndex = profiles.length - 1; tune([659, 880, 1046], 0.07); renderUsers();
   }
 
@@ -538,7 +538,7 @@
       </svg></div>`;
   }
   function renderMe(el) {
-    el.innerHTML = `<div class="av">${avatarHTML(current.avatar)}</div><div><div class="n">${esc(current.name)}</div><div class="t">${fmt(current.tokens)} TOKENS</div></div>`;
+    el.innerHTML = `<div class="av">${avatarHTML(current.avatar)}</div><div><div class="n">${esc(current.name)}</div><div class="t">${fmt(current.tokens)} TOKENS &nbsp;<span style="color:#ff8a1f">${fmt(current.tickets || 0)} TICKETS</span></div></div>`;
   }
   function renderGames() {
     renderMe($("#me"));
@@ -866,7 +866,7 @@
     const cv = $("#lockCv"), g = cv.getContext("2d");
     const W = 230, H = 280, CX = 115, CY = 188, R = 50, TOL = 0.19;
     const GOAL = 50, JACKPOT = 500, TICKET_PAY = 3, TICKET_CHANCE = 0.2;
-    let state = "idle", hits = 0, a = 0, dir = 1, t = 0, ticketPin = false, run = 0, raf, last = 0;
+    let state = "idle", hits = 0, a = 0, dir = 1, t = 0, ticketPin = false, run = 0, runTix = 0, raf, last = 0;
     let lift = 0, shake = 0, flash = 0, sparks = [], pops = [], timers = [];
     const TAU = Math.PI * 2;
     const wrap = (x) => { x = (x + Math.PI) % TAU; if (x < 0) x += TAU; return x - Math.PI; };
@@ -881,6 +881,7 @@
       $("#lbLvl").textContent = state === "idle" ? "--" : `${hits}/${GOAL}`;
       $("#lbBest").textContent = best();
       $("#lbTok").textContent = fmt(current.tokens);
+      $("#lbTix").textContent = fmt(current.tickets || 0);
     }
     function newPin() {
       t = a + dir * rnd(0.8, 2.7);
@@ -889,11 +890,12 @@
     function start() {
       hideMsg(); timers.forEach(clearTimeout); timers = [];
       $("#lbAttract").style.display = "none";
-      hits = 0; run = 0; a = 0; dir = 1; lift = 0; flash = 0; pops = [];
+      hits = 0; run = 0; runTix = 0; a = 0; dir = 1; lift = 0; flash = 0; pops = [];
       newPin(); state = "play"; hud();
       tune([262, 392, 523], 0.07);
     }
     function pay(n) { run += n; current.tokens += n; saveProfiles(); renderMe($("#me3")); }
+    function payTickets(n) { runTix += n; current.tickets = (current.tickets || 0) + n; saveProfiles(); renderMe($("#me3")); }
     function press() {
       if (state === "idle" || state === "over") return start();
       if (state !== "play") return;
@@ -902,7 +904,7 @@
         const px = CX + R * Math.sin(t), py = CY - R * Math.cos(t);
         for (let k = 0; k < 10; k++) sparks.push({ x: px, y: py, vx: rnd(-60, 60), vy: rnd(-80, 30), l: 0.5 });
         if (ticketPin) {
-          pay(TICKET_PAY);
+          payTickets(TICKET_PAY);
           pops.push({ x: px, y: py, l: 0.9 });
           tune([988, 1318, 1568], 0.05);
         } else beep(900 + hits * 18, 0.05, "square", 0.07);
@@ -919,7 +921,7 @@
       later(() => {
         state = "over";
         showMsg(`<h3 style="color:var(--yellow)">LOCK BROKEN</h3>
-          <p>50 in a row. ${fmt(JACKPOT)} tokens, plus ${fmt(run - JACKPOT)} from ticket pins.</p>
+          <p>50 in a row. ${fmt(JACKPOT)} tokens and ${fmt(runTix)} tickets.</p>
           <div class="timer">SPACE TO PLAY AGAIN &nbsp; ESC TO EXIT</div>`);
       }, 1800);
     }
@@ -929,7 +931,7 @@
       later(() => {
         state = "over"; hud();
         showMsg(`<h3 style="color:var(--pink)">LOCK JAMMED</h3>
-          <p>${hits} in a row. ${run ? `Ticket pins paid ${fmt(run)} tokens.` : "No tokens this run."}</p>
+          <p>${hits} in a row. ${runTix ? `You won ${fmt(runTix)} tickets.` : "No tickets this run."}</p>
           <div class="timer">SPACE TO PLAY AGAIN &nbsp; ESC TO EXIT</div>`);
       }, 700);
     }
