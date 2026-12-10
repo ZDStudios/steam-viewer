@@ -216,7 +216,8 @@
   .retro .btn:active { transform: translate(4px, 4px); box-shadow: none; }
   .lockwrap { position: relative; padding: 12px; background: #0d0d0d;
     box-shadow: inset 0 0 0 4px #000, inset 0 0 0 8px #3a3a3a, inset 0 0 0 10px #000, 10px 10px 0 #000; outline: 6px solid var(--cyan); }
-  #lockCv { display: block; width: min(460px, 52vh * .82); aspect-ratio: 230 / 280; height: auto; image-rendering: pixelated; }
+  #lockCv { display: block; height: min(70vh, 720px); aspect-ratio: 230 / 280; width: auto; image-rendering: pixelated; }
+  #lb .marquee { font-size: 26px; margin-bottom: 10px; } #lb .marquee .b { font-size: 32px; }
   .retro .prize .v.sm { font-size: 12px; line-height: 1.8; white-space: normal; }
   @media (max-height: 820px) { .board-wrap { --c: 40px; } .marquee { font-size: 26px; } .marquee .b { font-size: 30px; } }
   @media (max-height: 680px) { .board-wrap { --c: 32px; } }
@@ -324,9 +325,10 @@
       <div class="attract" id="lbAttract" style="position:static;margin-top:22px">PRESS SPACE TO START</div>
     </div>
     <div class="side">
-      <div class="prize px"><div class="k">EACH LOCK PAYS</div><div class="v sm">LEVEL x 5<br>TOKENS</div></div>
-      <div class="panel px"><div class="k">LEVEL</div><div class="v" id="lbLvl">--</div></div>
-      <div class="panel px"><div class="k">BEST LEVEL</div><div class="v" id="lbBest">0</div></div>
+      <div class="prize px"><div class="k">50 IN A ROW</div><div class="v">500 TOKENS</div></div>
+      <div class="prize tk px"><div class="k">TICKET PIN</div><div class="v">+3 TOKENS</div></div>
+      <div class="panel px"><div class="k">STREAK</div><div class="v" id="lbLvl">--</div></div>
+      <div class="panel px"><div class="k">BEST STREAK</div><div class="v" id="lbBest">0</div></div>
       <div class="panel px"><div class="k">TOKENS</div><div class="v" id="lbTok" style="color:var(--yellow)">0</div></div>
       <div>
         <div class="bigbtn" id="lbBtn"></div>
@@ -863,49 +865,63 @@
   const Lock = (() => {
     const cv = $("#lockCv"), g = cv.getContext("2d");
     const W = 230, H = 280, CX = 115, CY = 188, R = 50, TOL = 0.19;
-    let state = "idle", level = 1, left = 1, a = 0, dir = 1, t = 0, run = 0, raf, last = 0;
-    let lift = 0, shake = 0, flash = 0, sparks = [], timers = [];
+    const GOAL = 50, JACKPOT = 500, TICKET_PAY = 3, TICKET_CHANCE = 0.2;
+    let state = "idle", hits = 0, a = 0, dir = 1, t = 0, ticketPin = false, run = 0, raf, last = 0;
+    let lift = 0, shake = 0, flash = 0, sparks = [], pops = [], timers = [];
     const TAU = Math.PI * 2;
     const wrap = (x) => { x = (x + Math.PI) % TAU; if (x < 0) x += TAU; return x - Math.PI; };
     const rnd = (lo, hi) => lo + Math.random() * (hi - lo);
-    const speed = () => Math.min(1.4 + 0.12 * (level - 1), 4.3);
+    // Speeds up a little with every pin: about 1.4 rad/s at the start, 4.1 near 50.
+    const speed = () => 1.4 + 0.055 * hits;
     const later = (fn, ms) => timers.push(setTimeout(fn, ms));
     const best = () => current.lbBest || 0;
+    const left = () => GOAL - hits;
 
     function hud() {
-      $("#lbLvl").textContent = state === "idle" ? "--" : String(level).padStart(2, "0");
+      $("#lbLvl").textContent = state === "idle" ? "--" : `${hits}/${GOAL}`;
       $("#lbBest").textContent = best();
       $("#lbTok").textContent = fmt(current.tokens);
     }
-    function newPin() { t = a + dir * rnd(0.8, 2.7); }
-    function startLevel() {
-      left = level; a = 0; dir = 1; lift = 0; flash = 0; newPin();
-      state = "play"; hud();
+    function newPin() {
+      t = a + dir * rnd(0.8, 2.7);
+      ticketPin = Math.random() < TICKET_CHANCE;
     }
     function start() {
       hideMsg(); timers.forEach(clearTimeout); timers = [];
       $("#lbAttract").style.display = "none";
-      level = 1; run = 0; tune([262, 392, 523], 0.07); startLevel();
+      hits = 0; run = 0; a = 0; dir = 1; lift = 0; flash = 0; pops = [];
+      newPin(); state = "play"; hud();
+      tune([262, 392, 523], 0.07);
     }
+    function pay(n) { run += n; current.tokens += n; saveProfiles(); renderMe($("#me3")); }
     function press() {
       if (state === "idle" || state === "over") return start();
       if (state !== "play") return;
       if (Math.abs(wrap(t - a)) <= TOL) {
-        left--; flash = 1;
-        for (let k = 0; k < 10; k++) sparks.push({ x: CX + R * Math.sin(t), y: CY - R * Math.cos(t), vx: rnd(-60, 60), vy: rnd(-80, 30), l: 0.5 });
-        beep(1200 + (level - left) * 40, 0.05, "square", 0.07);
-        if (left <= 0) return unlock();
+        hits++; flash = 1;
+        const px = CX + R * Math.sin(t), py = CY - R * Math.cos(t);
+        for (let k = 0; k < 10; k++) sparks.push({ x: px, y: py, vx: rnd(-60, 60), vy: rnd(-80, 30), l: 0.5 });
+        if (ticketPin) {
+          pay(TICKET_PAY);
+          pops.push({ x: px, y: py, l: 0.9 });
+          tune([988, 1318, 1568], 0.05);
+        } else beep(900 + hits * 18, 0.05, "square", 0.07);
+        if (hits > best()) { current.lbBest = hits; saveProfiles(); }
+        hud();
+        if (hits >= GOAL) return unlock();
         dir = -dir; newPin();
       } else jam();
     }
     function unlock() {
       state = "open";
-      const pay = level * 5;
-      run += pay; current.tokens += pay;
-      if (level > best()) current.lbBest = level;
-      saveProfiles(); renderMe($("#me3")); hud();
-      tune([523, 659, 784, 1046], 0.08);
-      later(() => { level++; startLevel(); tune([784, 1046], 0.05); }, 1300);
+      pay(JACKPOT); hud();
+      tune([523, 659, 784, 1046, 784, 1046, 1318, 1568], 0.11);
+      later(() => {
+        state = "over";
+        showMsg(`<h3 style="color:var(--yellow)">LOCK BROKEN</h3>
+          <p>50 in a row. ${fmt(JACKPOT)} tokens, plus ${fmt(run - JACKPOT)} from ticket pins.</p>
+          <div class="timer">SPACE TO PLAY AGAIN &nbsp; ESC TO EXIT</div>`);
+      }, 1800);
     }
     function jam() {
       state = "jam"; shake = 1;
@@ -913,7 +929,7 @@
       later(() => {
         state = "over"; hud();
         showMsg(`<h3 style="color:var(--pink)">LOCK JAMMED</h3>
-          <p>Reached level ${level}. Earned ${fmt(run)} tokens this run.</p>
+          <p>${hits} in a row. ${run ? `Ticket pins paid ${fmt(run)} tokens.` : "No tokens this run."}</p>
           <div class="timer">SPACE TO PLAY AGAIN &nbsp; ESC TO EXIT</div>`);
       }, 700);
     }
@@ -930,6 +946,8 @@
       shake = Math.max(0, shake - dt * 1.6);
       sparks.forEach((p) => { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 220 * dt; p.l -= dt; });
       sparks = sparks.filter((p) => p.l > 0);
+      pops.forEach((p) => { p.y -= 30 * dt; p.l -= dt; });
+      pops = pops.filter((p) => p.l > 0);
     }
     function draw() {
       g.imageSmoothingEnabled = false;
@@ -962,9 +980,19 @@
       // pin
       if (state === "play" || state === "jam") {
         const px = CX + R * Math.sin(t), py = CY - R * Math.cos(t);
-        g.fillStyle = "#000"; g.beginPath(); g.arc(px, py, 8, 0, TAU); g.fill();
-        g.fillStyle = "#ffd23d"; g.beginPath(); g.arc(px, py, 6, 0, TAU); g.fill();
-        g.fillStyle = "#fff6c4"; g.fillRect(Math.round(px) - 3, Math.round(py) - 3, 2, 2);
+        if (ticketPin) {
+          // Ticket: orange stub with notched ends and a dashed tear line.
+          const x = Math.round(px) - 9, y = Math.round(py) - 6;
+          g.fillStyle = "#000"; g.fillRect(x - 1, y - 1, 20, 14);
+          g.fillStyle = "#ff8a1f"; g.fillRect(x, y, 18, 12);
+          g.fillStyle = "#000"; g.fillRect(x, y + 4, 2, 4); g.fillRect(x + 16, y + 4, 2, 4);
+          g.fillStyle = "#ffd9a8"; for (let k = 0; k < 12; k += 3) g.fillRect(x + 12, y + k, 1, 2);
+          g.fillStyle = "#3a1600"; g.fillRect(x + 4, y + 3, 6, 2); g.fillRect(x + 4, y + 7, 5, 2);
+        } else {
+          g.fillStyle = "#000"; g.beginPath(); g.arc(px, py, 8, 0, TAU); g.fill();
+          g.fillStyle = "#ffd23d"; g.beginPath(); g.arc(px, py, 6, 0, TAU); g.fill();
+          g.fillStyle = "#fff6c4"; g.fillRect(Math.round(px) - 3, Math.round(py) - 3, 2, 2);
+        }
       }
       // pick
       const sx = Math.sin(a), cy = Math.cos(a);
@@ -975,16 +1003,18 @@
       g.fillStyle = "#000"; g.fillRect(CX - 26, CY - 18, 52, 36);
       g.fillStyle = "#0b1a20"; g.fillRect(CX - 24, CY - 16, 48, 32);
       g.font = '16px "Press Start 2P", monospace'; g.textAlign = "center"; g.textBaseline = "middle";
-      const txt = state === "open" ? "OK" : state === "idle" ? "?" : String(Math.max(0, left));
+      const txt = state === "open" ? "OK" : state === "idle" ? "50" : String(Math.max(0, left()));
       g.fillStyle = state === "open" ? "#3dff9a" : state === "jam" || state === "over" ? "#ff2a36" : "#2ee6ff";
       g.fillText(txt, CX + 1, CY + 2);
       // sparks
       g.fillStyle = "#ffd23d";
       sparks.forEach((p) => g.fillRect(Math.round(p.x), Math.round(p.y), 2, 2));
+      g.font = '8px "Press Start 2P", monospace'; g.textAlign = "center";
+      pops.forEach((p) => { g.fillStyle = "#000"; g.fillText("+3", p.x + 1, p.y - 11); g.fillStyle = "#ff8a1f"; g.fillText("+3", p.x, p.y - 12); });
       g.restore();
       // level banner
       g.font = '8px "Press Start 2P", monospace'; g.textAlign = "center"; g.fillStyle = "#8c8aa8";
-      g.fillText(state === "open" ? "UNLOCKED" : `LEVEL ${state === "idle" ? "--" : level}`, CX, 12);
+      g.fillText(state === "open" ? "UNLOCKED" : `${GOAL} IN A ROW TO BREAK IT`, CX, 12);
     }
     function loop(now) {
       const dt = Math.min(0.05, (now - (last || now)) / 1000); last = now;
@@ -993,7 +1023,7 @@
     }
     return {
       enter() {
-        renderMe($("#me3")); state = "idle"; a = 0; lift = 0; sparks = []; hideMsg();
+        renderMe($("#me3")); state = "idle"; a = 0; lift = 0; sparks = []; pops = []; hideMsg();
         $("#lbAttract").style.display = ""; hud();
         last = 0; cancelAnimationFrame(raf); raf = requestAnimationFrame(loop);
       },
