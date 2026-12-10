@@ -6,7 +6,7 @@
 <title>Arcade</title>
 <meta name="claude:search" content="A retro neon arcade cabinet menu with a console-style profile picker, profile creation with pixel avatars, and a game select shelf. The first game is a block stacking arcade game: stop the moving lights with one button, stack them to the Ticket Level for 100 tokens or keep going to the Major Prize for 1,000 tokens.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Orbitron:wght@600;700&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
   :root {
     --bg: #0b0b14;
@@ -115,14 +115,16 @@
   .marquee { text-align: center; font-family: var(--pixel); font-size: 34px; letter-spacing: 4px; margin-bottom: 14px; line-height: 1.1; }
   .marquee .a { color: var(--yellow); text-shadow: 3px 3px 0 #b0151f, 0 0 20px rgba(255,210,61,.5); }
   .marquee .b { display: block; color: #ffb12e; text-shadow: 3px 3px 0 #b0151f, 0 0 20px rgba(255,120,40,.5); font-size: 40px; }
-  .board-wrap { position: relative; padding: 14px 40px; border-radius: 18px; background: #0d0d0d; border: 4px solid #1f1f1f;
+  .board-wrap { --c: 50px; position: relative; padding: 14px 48px; border-radius: 18px; background: #0d0d0d; border: 4px solid #1f1f1f;
     box-shadow: 0 0 0 6px #6dd49a33, 0 0 60px rgba(0,0,0,.8), inset 0 0 40px rgba(0,0,0,.9); }
-  .rail { position: absolute; top: 14px; bottom: 14px; width: 26px; display: flex; flex-direction: column; justify-content: space-around; align-items: center;
-    background: linear-gradient(#ff5b4a 0 18%, #69e2a0 18%); border-radius: 13px; }
-  .rail.l { left: 7px; } .rail.r { right: 7px; }
-  .rail i { width: 12px; height: 12px; border-radius: 50%; background: #0d0d0d; box-shadow: inset 0 0 0 3px rgba(255,255,255,.5); }
+  .rail { position: absolute; top: 14px; bottom: 14px; width: 34px; border-radius: 0;
+    --red: calc(3 * (var(--c) + 4px) - 2px);
+    background: linear-gradient(#ff5b4a 0 var(--red), #69e2a0 var(--red)); }
+  .rail.l { left: 6px; } .rail.r { right: 6px; }
+  .rail i { position: absolute; left: 50%; width: 15px; height: 15px; transform: translate(-50%, -50%); border-radius: 50%; background: #0d0d0d; box-shadow: inset 0 0 0 3px rgba(255,255,255,.55); }
+  .rail .arw { position: absolute; left: 50%; width: 30px; height: 36px; transform: translate(-50%, -50%); filter: drop-shadow(0 0 4px rgba(255,255,255,.5)); }
   .rail i.on { background: #fff; box-shadow: 0 0 10px #fff; }
-  .board { --c: 50px; display: grid; grid-template-columns: repeat(7, var(--c)); grid-auto-rows: var(--c); gap: 4px; position: relative; }
+  .board { display: grid; grid-template-columns: repeat(7, var(--c)); grid-auto-rows: var(--c); gap: 4px; position: relative; }
   .cell { background: #151515; border-radius: 3px; position: relative; box-shadow: inset 0 0 0 1px #262626; }
   .cell.redcol { background: #4b0e14; box-shadow: inset 0 0 0 1px #6a141c; }
   .cell.lit { background: #ff2a36; box-shadow: 0 0 14px #ff2a36, 0 0 2px #fff inset, inset 0 0 12px #ffb0b0; }
@@ -130,10 +132,9 @@
   .cell.lost { background: #ff2a36; animation: blink .09s steps(1) infinite; }
   .cell.win { background: var(--yellow); box-shadow: 0 0 16px var(--yellow); }
   @keyframes blink { 50% { background: #151515; box-shadow: none; } }
-  .lvlbar { position: absolute; left: 0; right: 0; height: var(--c); display: flex; align-items: center; justify-content: center; pointer-events: none; font-family: var(--pixel); font-size: 15px; color: #e8e8e8; letter-spacing: 2px; text-shadow: 0 0 6px #000, 0 0 2px #000; }
-  .lvlbar::before, .lvlbar::after { content: ""; position: absolute; top: 50%; border: 12px solid transparent; transform: translateY(-50%); }
-  .lvlbar::before { left: -36px; border-left-color: #eee; } .lvlbar::after { right: -36px; border-right-color: #eee; }
-  .lvlbar.major::before, .lvlbar.major::after { display: none; }
+  .lvlbar { position: absolute; left: 0; right: 0; height: var(--c); pointer-events: none; z-index: 2; }
+  .lvlbar svg { display: block; width: 100%; height: 100%; }
+  .lvlbar text { font-family: "Orbitron", var(--sans); font-weight: 700; fill: #f2f2f2; stroke: #0d0d0d; stroke-width: 7px; paint-order: stroke; letter-spacing: 6px; }
   .side { width: 250px; display: flex; flex-direction: column; gap: 16px; justify-content: flex-end; }
   .panel { background: rgba(24,24,41,.8); border: 1px solid var(--line); border-radius: 16px; padding: 16px; }
   .panel .k { font-family: var(--pixel); font-size: 9px; color: var(--dim); margin-bottom: 8px; }
@@ -159,8 +160,8 @@
   .ops .row2 small { display: block; color: var(--dim); font-size: 12px; }
   .ops input[type=number] { width: 90px; background: var(--panel); color: var(--text); border: 2px solid var(--line); border-radius: 10px; padding: 8px; font: 500 15px var(--sans); }
   .ops input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--cyan); }
-  @media (max-height: 820px) { .board { --c: 40px; } .marquee { font-size: 26px; } .marquee .b { font-size: 30px; } }
-  @media (max-height: 680px) { .board { --c: 32px; } }
+  @media (max-height: 820px) { .board-wrap { --c: 40px; } .marquee { font-size: 26px; } .marquee .b { font-size: 30px; } }
+  @media (max-height: 680px) { .board-wrap { --c: 32px; } }
 </style>
 </head>
 <body>
@@ -499,13 +500,26 @@
     }
     const bar = (lvl, txt, cls) => {
       const b = document.createElement("div");
-      b.className = "lvlbar " + cls; b.textContent = txt;
+      b.className = "lvlbar " + cls;
+      // Text stretched to fill the whole row, as on the cabinet.
+      b.innerHTML = `<svg viewBox="0 0 1000 100" preserveAspectRatio="none"><text x="500" y="52" text-anchor="middle" dominant-baseline="central" font-size="60" textLength="940" lengthAdjust="spacingAndGlyphs">${txt}</text></svg>`;
       b.style.top = `calc(${ROWS - lvl} * (var(--c) + 4px))`;
       board.appendChild(b);
     };
     bar(MAJOR, "MAJOR PRIZE", "major");
     bar(TICKET, "TICKET LEVEL", "ticket");
-    ["#railL", "#railR"].forEach((s) => { $(s).innerHTML = "<i></i>".repeat(10); });
+    // Side rails: one light per row, and a white arrow pointing in at each prize row.
+    const rowY = (lvl) => `calc(${ROWS - lvl} * (var(--c) + 4px) + var(--c) / 2)`;
+    const arrow = (right) => `<svg class="arw" viewBox="0 0 30 36" style="top:${"__Y__"}"><path d="${right ? "M3 3 L27 18 L3 33 Z" : "M27 3 L3 18 L27 33 Z"}" fill="#fff" stroke="#0d0d0d" stroke-width="3" stroke-linejoin="round"/></svg>`;
+    ["#railL", "#railR"].forEach((sel, side) => {
+      let h = "";
+      for (let l = 1; l <= ROWS; l++) {
+        h += (l === TICKET || l === MAJOR)
+          ? arrow(side === 0).replace("__Y__", rowY(l))
+          : `<i style="top:${rowY(l)}"></i>`;
+      }
+      $(sel).innerHTML = h;
+    });
 
     const cellAt = (lvl, col) => cells[(ROWS - lvl) * COLS + col];
     const widthFor = (lvl) => (lvl >= 10 ? 1 : lvl >= 5 ? 2 : 3);
