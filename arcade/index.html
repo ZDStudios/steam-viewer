@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arcade</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0b0b14;
+    --bg2: #12121f;
+    --panel: #181829;
+    --line: #2a2a44;
+    --text: #ecebff;
+    --dim: #8c8aa8;
+    --pink: #ff3d7f;
+    --cyan: #2ee6ff;
+    --yellow: #ffd23d;
+    --green: #3dff9a;
+    --pixel: "Press Start 2P", ui-monospace, monospace;
+    --sans: "Space Grotesk", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: var(--sans); overflow: hidden; }
+  body::before { /* scanlines */
+    content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 50;
+    background: repeating-linear-gradient(0deg, rgba(255,255,255,.025) 0 1px, transparent 1px 3px);
+  }
+  body::after { /* vignette + grid floor glow */
+    content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    background:
+      radial-gradient(1200px 600px at 50% 120%, rgba(255,61,127,.18), transparent 60%),
+      radial-gradient(900px 500px at 50% -20%, rgba(46,230,255,.12), transparent 60%);
+  }
+  .screen { position: fixed; inset: 0; display: none; flex-direction: column; z-index: 1; }
+  .screen.active { display: flex; animation: fadein .25s ease; }
+  @keyframes fadein { from { opacity: 0; transform: scale(.99); } to { opacity: 1; transform: none; } }
+
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  .hint { font-family: var(--pixel); font-size: 10px; color: var(--dim); letter-spacing: 1px; }
+  .key { display: inline-block; padding: 4px 7px; border: 1px solid var(--line); border-bottom-width: 3px; border-radius: 6px; color: var(--text); margin: 0 4px; }
+
+  /* ---------- profile select ---------- */
+  .ps { align-items: center; justify-content: center; gap: 48px; }
+  .ps h1 { font-family: var(--sans); font-weight: 500; font-size: 26px; margin: 0; letter-spacing: .5px; }
+  .ps .row { display: flex; gap: 36px; flex-wrap: wrap; justify-content: center; max-width: 1100px; padding: 0 24px; }
+  .user { display: flex; flex-direction: column; align-items: center; gap: 14px; outline: none; position: relative; }
+  .user .ring { width: 132px; height: 132px; border-radius: 50%; padding: 5px; border: 4px solid transparent; transition: transform .15s, border-color .15s, box-shadow .15s; }
+  .user .ring .av { width: 100%; height: 100%; border-radius: 50%; overflow: hidden; }
+  .user .name { font-size: 17px; font-weight: 500; color: var(--dim); transition: color .15s; max-width: 150px; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
+  .user .tok { font-family: var(--pixel); font-size: 9px; color: var(--yellow); opacity: .8; }
+  .user.sel .ring, .user:hover .ring { border-color: var(--cyan); transform: scale(1.06); box-shadow: 0 0 0 4px rgba(46,230,255,.15), 0 0 30px rgba(46,230,255,.35); animation: pulse 1.2s ease-in-out infinite; }
+  .user.sel .name, .user:hover .name { color: var(--text); }
+  @keyframes pulse { 50% { box-shadow: 0 0 0 7px rgba(46,230,255,.08), 0 0 40px rgba(46,230,255,.5); } }
+  .user.add .ring .av { display: grid; place-items: center; background: var(--panel); border: 2px dashed var(--line); }
+  .plus { width: 44px; height: 44px; position: relative; }
+  .plus::before, .plus::after { content: ""; position: absolute; background: var(--dim); border-radius: 3px; left: 50%; top: 50%; transform: translate(-50%,-50%); }
+  .plus::before { width: 44px; height: 6px; } .plus::after { width: 6px; height: 44px; }
+  .user .del { position: absolute; top: -4px; right: 4px; width: 30px; height: 30px; border-radius: 50%; background: var(--pink); display: none; place-items: center; font-family: var(--pixel); font-size: 12px; }
+  .managing .user:not(.add) .del { display: grid; }
+  .managing .user:not(.add) .ring { animation: wobble .3s ease-in-out infinite alternate; }
+  @keyframes wobble { from { transform: rotate(-2deg); } to { transform: rotate(2deg); } }
+  .ps .foot { display: flex; gap: 28px; align-items: center; }
+  .linkbtn { font-family: var(--pixel); font-size: 10px; color: var(--dim); padding: 10px 14px; border-radius: 999px; border: 1px solid var(--line); }
+  .linkbtn:hover, .linkbtn:focus-visible { color: var(--text); border-color: var(--cyan); outline: none; }
+
+  /* ---------- add profile modal ---------- */
+  .modal { position: fixed; inset: 0; background: rgba(5,5,12,.78); backdrop-filter: blur(6px); display: none; place-items: center; z-index: 20; }
+  .modal.open { display: grid; animation: fadein .2s ease; }
+  .card { width: min(620px, 92vw); background: var(--bg2); border: 1px solid var(--line); border-radius: 22px; padding: 30px; box-shadow: 0 30px 80px rgba(0,0,0,.6); }
+  .card h2 { margin: 0 0 22px; font-family: var(--pixel); font-size: 14px; letter-spacing: 1px; }
+  .preview { display: flex; align-items: center; gap: 20px; margin-bottom: 22px; }
+  .preview .av { width: 84px; height: 84px; border-radius: 50%; overflow: hidden; border: 3px solid var(--cyan); flex: none; }
+  .field label { display: block; font-family: var(--pixel); font-size: 9px; color: var(--dim); margin-bottom: 10px; }
+  .field input { width: 100%; background: var(--panel); border: 2px solid var(--line); border-radius: 12px; color: var(--text); font: 500 18px var(--sans); padding: 12px 14px; outline: none; }
+  .field input:focus { border-color: var(--cyan); }
+  .avgrid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; margin: 10px 0 24px; }
+  .avpick { aspect-ratio: 1; border-radius: 50%; overflow: hidden; border: 3px solid transparent; padding: 0; transition: transform .12s, border-color .12s; }
+  .avpick:hover, .avpick:focus-visible { transform: scale(1.07); outline: none; border-color: var(--line); }
+  .avpick.on { border-color: var(--cyan); box-shadow: 0 0 18px rgba(46,230,255,.4); }
+  .actions { display: flex; justify-content: flex-end; gap: 12px; }
+  .btn { font-family: var(--pixel); font-size: 11px; padding: 14px 20px; border-radius: 999px; border: 2px solid var(--line); }
+  .btn.primary { background: var(--cyan); border-color: var(--cyan); color: #04121a; }
+  .btn.primary:disabled { opacity: .35; cursor: not-allowed; }
+  .btn:focus-visible { outline: 3px solid var(--pink); outline-offset: 3px; }
+  .err { color: var(--pink); font-size: 13px; min-height: 18px; margin-top: 8px; }
+
+  /* ---------- game select ---------- */
+  .gs header { display: flex; align-items: center; justify-content: space-between; padding: 26px 40px; }
+  .me { display: flex; align-items: center; gap: 14px; }
+  .me .av { width: 52px; height: 52px; border-radius: 50%; overflow: hidden; border: 3px solid var(--cyan); }
+  .me .n { font-weight: 700; font-size: 18px; }
+  .me .t { font-family: var(--pixel); font-size: 10px; color: var(--yellow); margin-top: 6px; }
+  .logo { font-family: var(--pixel); font-size: 18px; letter-spacing: 3px; background: linear-gradient(90deg, var(--pink), var(--yellow), var(--cyan)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .clock { font-family: var(--pixel); font-size: 12px; color: var(--dim); }
+  .gs main { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 0 40px; }
+  .shelf { display: flex; gap: 28px; overflow-x: auto; padding: 30px 10px; scrollbar-width: none; justify-content: center; }
+  .game { flex: none; width: 260px; height: 300px; border-radius: 28px; position: relative; overflow: hidden; text-align: left; border: 4px solid transparent; background: var(--panel); transition: transform .16s, border-color .16s, box-shadow .16s; outline: none; }
+  .game .art { position: absolute; inset: 0; }
+  .game .label { position: absolute; left: 0; right: 0; bottom: 0; padding: 20px; background: linear-gradient(transparent, rgba(5,5,12,.95) 45%); }
+  .game .title { font-family: var(--pixel); font-size: 15px; line-height: 1.5; }
+  .game .sub { font-size: 13px; color: var(--dim); margin-top: 6px; }
+  .game.sel, .game:hover { transform: translateY(-8px) scale(1.03); border-color: var(--cyan); box-shadow: 0 0 0 5px rgba(46,230,255,.12), 0 20px 50px rgba(46,230,255,.25); }
+  .game.locked { opacity: .55; cursor: default; }
+  .game.locked .art { background: repeating-linear-gradient(135deg, #15152a 0 14px, #1a1a33 14px 28px); }
+  .selname { text-align: center; font-family: var(--pixel); font-size: 13px; color: var(--cyan); min-height: 20px; }
+  .gs footer { display: flex; justify-content: space-between; padding: 22px 40px; border-top: 1px solid var(--line); }
+
+  /* ---------- stacker ---------- */
+  .st { align-items: center; justify-content: center; }
+  .st .top { position: absolute; top: 18px; left: 24px; right: 24px; display: flex; justify-content: space-between; align-items: center; z-index: 3; }
+  .cab { position: relative; display: flex; gap: 28px; align-items: stretch; }
+  .marquee { text-align: center; font-family: var(--pixel); font-size: 34px; letter-spacing: 4px; margin-bottom: 14px; line-height: 1.1; }
+  .marquee .a { color: var(--yellow); text-shadow: 3px 3px 0 #b0151f, 0 0 20px rgba(255,210,61,.5); }
+  .marquee .b { display: block; color: #ffb12e; text-shadow: 3px 3px 0 #b0151f, 0 0 20px rgba(255,120,40,.5); font-size: 40px; }
+  .board-wrap { position: relative; padding: 14px 40px; border-radius: 18px; background: #0d0d0d; border: 4px solid #1f1f1f;
+    box-shadow: 0 0 0 6px #6dd49a33, 0 0 60px rgba(0,0,0,.8), inset 0 0 40px rgba(0,0,0,.9); }
+  .rail { position: absolute; top: 14px; bottom: 14px; width: 26px; display: flex; flex-direction: column; justify-content: space-around; align-items: center;
+    background: linear-gradient(#ff5b4a 0 18%, #69e2a0 18%); border-radius: 13px; }
+  .rail.l { left: 7px; } .rail.r { right: 7px; }
+  .rail i { width: 12px; height: 12px; border-radius: 50%; background: #0d0d0d; box-shadow: inset 0 0 0 3px rgba(255,255,255,.5); }
+  .rail i.on { background: #fff; box-shadow: 0 0 10px #fff; }
+  .board { --c: 50px; display: grid; grid-template-columns: repeat(7, var(--c)); grid-auto-rows: var(--c); gap: 4px; position: relative; }
+  .cell { background: #151515; border-radius: 3px; position: relative; box-shadow: inset 0 0 0 1px #262626; }
+  .cell.redcol { background: #4b0e14; box-shadow: inset 0 0 0 1px #6a141c; }
+  .cell.lit { background: #ff2a36; box-shadow: 0 0 14px #ff2a36, 0 0 2px #fff inset, inset 0 0 12px #ffb0b0; }
+  .cell.lit::after { content: ""; position: absolute; inset: 22%; background: radial-gradient(#fff, rgba(255,255,255,0) 70%); border-radius: 50%; }
+  .cell.lost { background: #ff2a36; animation: blink .09s steps(1) infinite; }
+  .cell.win { background: var(--yellow); box-shadow: 0 0 16px var(--yellow); }
+  @keyframes blink { 50% { background: #151515; box-shadow: none; } }
+  .lvlbar { position: absolute; left: 0; right: 0; height: var(--c); display: flex; align-items: center; justify-content: center; pointer-events: none; font-family: var(--pixel); font-size: 15px; color: #e8e8e8; letter-spacing: 2px; text-shadow: 0 0 6px #000, 0 0 2px #000; }
+  .lvlbar::before, .lvlbar::after { content: ""; position: absolute; top: 50%; border: 12px solid transparent; transform: translateY(-50%); }
+  .lvlbar::before { left: -36px; border-left-color: #eee; } .lvlbar::after { right: -36px; border-right-color: #eee; }
+  .lvlbar.major::before, .lvlbar.major::after { display: none; }
+  .side { width: 250px; display: flex; flex-direction: column; gap: 16px; justify-content: flex-end; }
+  .panel { background: rgba(24,24,41,.8); border: 1px solid var(--line); border-radius: 16px; padding: 16px; }
+  .panel .k { font-family: var(--pixel); font-size: 9px; color: var(--dim); margin-bottom: 8px; }
+  .panel .v { font-family: var(--pixel); font-size: 18px; }
+  .prize { border-radius: 16px; padding: 18px; text-align: center; background: linear-gradient(160deg, #2a1640, #10101e); border: 1px solid #4a2a6a; }
+  .prize .k { font-family: var(--pixel); font-size: 10px; color: var(--pink); }
+  .prize .v { font-family: var(--pixel); font-size: 16px; white-space: nowrap; margin-top: 10px; color: var(--yellow); }
+  .bigbtn { width: 120px; height: 120px; border-radius: 50%; margin: 6px auto 0; background: radial-gradient(circle at 40% 35%, #ff6a6a, #c4101a 60%, #6d070c); border: 8px solid #222; box-shadow: 0 10px 0 #111, 0 14px 30px rgba(0,0,0,.6), 0 0 30px rgba(255,42,54,.35); transition: transform .05s, box-shadow .05s; }
+  .bigbtn.down { transform: translateY(8px); box-shadow: 0 2px 0 #111, 0 4px 10px rgba(0,0,0,.6), 0 0 40px rgba(255,42,54,.7); }
+  .btncap { text-align: center; font-family: var(--pixel); font-size: 9px; color: var(--dim); margin-top: 8px; }
+  .msg { position: absolute; inset: 0; display: none; place-items: center; z-index: 5; pointer-events: none; }
+  .msg.show { display: grid; }
+  .msg .box { pointer-events: auto; background: rgba(8,8,16,.93); border: 2px solid var(--cyan); border-radius: 20px; padding: 26px 30px; text-align: center; min-width: 360px; box-shadow: 0 0 60px rgba(46,230,255,.25); }
+  .msg h3 { font-family: var(--pixel); font-size: 18px; margin: 0 0 14px; line-height: 1.4; }
+  .msg p { margin: 0 0 18px; color: var(--dim); }
+  .choice { display: flex; gap: 14px; justify-content: center; }
+  .choice .btn.on { background: var(--yellow); color: #1a1200; border-color: var(--yellow); }
+  .timer { font-family: var(--pixel); font-size: 10px; color: var(--dim); margin-top: 14px; }
+  .attract { position: absolute; left: 0; right: 0; bottom: -46px; text-align: center; font-family: var(--pixel); font-size: 12px; color: var(--yellow); animation: blink2 1s steps(1) infinite; }
+  @keyframes blink2 { 50% { opacity: 0; } }
+  .opbtn { font-family: var(--pixel); font-size: 9px; color: var(--dim); }
+  .ops .row2 { display: flex; justify-content: space-between; align-items: center; gap: 14px; margin: 12px 0; font-size: 14px; }
+  .ops .row2 small { display: block; color: var(--dim); font-size: 12px; }
+  .ops input[type=number] { width: 90px; background: var(--panel); color: var(--text); border: 2px solid var(--line); border-radius: 10px; padding: 8px; font: 500 15px var(--sans); }
+  .ops input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--cyan); }
+  @media (max-height: 820px) { .board { --c: 40px; } .marquee { font-size: 26px; } .marquee .b { font-size: 30px; } }
+  @media (max-height: 680px) { .board { --c: 32px; } }
+</style>
+</head>
+<body>
+
+<!-- ============ PROFILE SELECT ============ -->
+<section class="screen ps active" id="ps">
+  <h1>Who is playing?</h1>
+  <div class="row" id="users"></div>
+  <div class="foot">
+    <button class="linkbtn" id="manageBtn">MANAGE PROFILES</button>
+  </div>
+  <div class="hint">
+    <span class="key">ARROWS</span> MOVE <span class="key">ENTER</span> SELECT
+  </div>
+</section>
+
+<!-- ============ ADD PROFILE ============ -->
+<div class="modal" id="addModal">
+  <div class="card">
+    <h2>NEW PROFILE</h2>
+    <div class="preview">
+      <div class="av" id="pvAv"></div>
+      <div class="field" style="flex:1">
+        <label for="nameIn">NAME</label>
+        <input id="nameIn" maxlength="14" autocomplete="off" placeholder="Player name">
+      </div>
+    </div>
+    <div class="field"><label>CHOOSE AN AVATAR</label></div>
+    <div class="avgrid" id="avgrid"></div>
+    <div class="err" id="addErr"></div>
+    <div class="actions">
+      <button class="btn" id="cancelAdd">CANCEL</button>
+      <button class="btn primary" id="saveAdd" disabled>CREATE</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ GAME SELECT ============ -->
+<section class="screen gs" id="gs">
+  <header>
+    <div class="me" id="me"></div>
+    <div class="logo">ARCADE</div>
+    <div class="clock" id="clock"></div>
+  </header>
+  <main>
+    <div class="shelf" id="shelf"></div>
+    <div class="selname" id="selname"></div>
+  </main>
+  <footer>
+    <div class="hint"><span class="key">ESC</span> CHANGE PROFILE</div>
+    <div class="hint"><span class="key">ARROWS</span> MOVE <span class="key">ENTER</span> PLAY</div>
+  </footer>
+</section>
+
+<!-- ============ MEGA STACKER ============ -->
+<section class="screen st" id="st">
+  <div class="top">
+    <div class="me" id="me2"></div>
+    <div style="display:flex;gap:18px;align-items:center">
+      <button class="opbtn linkbtn" id="opBtn">OPERATOR</button>
+      <div class="hint"><span class="key">ESC</span> EXIT</div>
+    </div>
+  </div>
+  <div class="cab">
+    <div>
+      <div class="marquee"><span class="a">MEGA</span><span class="b">STACKER</span></div>
+      <div class="board-wrap">
+        <div class="rail l" id="railL"></div>
+        <div class="rail r" id="railR"></div>
+        <div class="board" id="board"></div>
+        <div class="attract" id="attract">PRESS SPACE TO START</div>
+      </div>
+    </div>
+    <div class="side">
+      <div class="prize"><div class="k">MAJOR PRIZE</div><div class="v">1,000 TOKENS</div></div>
+      <div class="prize" style="background:linear-gradient(160deg,#14283a,#10101e);border-color:#22506a"><div class="k" style="color:var(--cyan)">TICKET LEVEL</div><div class="v">100 TOKENS</div></div>
+      <div class="panel"><div class="k">LEVEL</div><div class="v" id="lvlOut">--</div></div>
+      <div class="panel"><div class="k">TOKENS</div><div class="v" id="tokOut" style="color:var(--yellow)">0</div></div>
+      <div>
+        <div class="bigbtn" id="bigbtn"></div>
+        <div class="btncap">START / STOP &nbsp;[SPACE]</div>
+      </div>
+    </div>
+  </div>
+  <div class="msg" id="msg"><div class="box" id="msgBox"></div></div>
+</section>
+
+<!-- ============ OPERATOR SETTINGS ============ -->
+<div class="modal" id="opModal">
+  <div class="card ops">
+    <h2>OPERATOR ADJUSTMENTS</h2>
+    <div class="row2"><div>P08 Game difficulty<small>Block speed, 1 (slow) to 5 (fast)</small></div><input type="number" id="p08" min="1" max="5"></div>
+    <div class="row2"><div>Odds control<small>Off makes every game pure skill</small></div><input type="checkbox" id="pOdds"></div>
+    <div class="row2"><div>P09 Average ticket win<small>Once every N games (1 to 5)</small></div><input type="number" id="p09" min="1" max="5"></div>
+    <div class="row2"><div>P10 Average major win<small>Once every N games (1 to 1200)</small></div><input type="number" id="p10" min="1" max="1200"></div>
+    <div class="row2"><div>P17 Mercy tokens<small>Paid on a losing game, 0 turns it off</small></div><input type="number" id="p17" min="0" max="50"></div>
+    <div class="actions" style="margin-top:20px">
+      <button class="btn" id="opReset">DEFAULTS</button>
+      <button class="btn primary" id="opSave">SAVE</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  "use strict";
+  const $ = (s) => document.querySelector(s);
+  const LS_PROFILES = "arcade.profiles.v1";
+  const LS_MACHINE = "arcade.megastacker.v1";
+
+  /* ------------------------------------------------------------------
+   * Avatars. These are placeholders: drop real images in and give each
+   * entry a `src` (e.g. "avatars/fox.png") and it is used instead.
+   * ------------------------------------------------------------------ */
+  const AVATARS = [
+    { id: "a1", bg: ["#ff3d7f", "#7a1fff"], fg: "#ffffff", seed: 11 },
+    { id: "a2", bg: ["#2ee6ff", "#1f5bff"], fg: "#0b0b14", seed: 23 },
+    { id: "a3", bg: ["#ffd23d", "#ff7a1f"], fg: "#2a0b00", seed: 37 },
+    { id: "a4", bg: ["#3dff9a", "#0f8a7a"], fg: "#04140c", seed: 41 },
+    { id: "a5", bg: ["#b86bff", "#ff3dd2"], fg: "#ffffff", seed: 59 },
+    { id: "a6", bg: ["#ff5b4a", "#8a0f2a"], fg: "#ffe1d6", seed: 67 },
+    { id: "a7", bg: ["#c7ff3d", "#3da0ff"], fg: "#0b0b14", seed: 73 },
+    { id: "a8", bg: ["#ffffff", "#9aa0c8"], fg: "#ff3d7f", seed: 89 },
+    { id: "a9", bg: ["#1fd1a5", "#ffd23d"], fg: "#0b0b14", seed: 97 },
+    { id: "a10", bg: ["#ff8a3d", "#ff3d7f"], fg: "#ffffff", seed: 103 },
+    { id: "a11", bg: ["#3d5bff", "#2ee6ff"], fg: "#ffffff", seed: 127 },
+    { id: "a12", bg: ["#2a2a44", "#5a5a8a"], fg: "#ffd23d", seed: 131 },
+  ];
+  let avSeq = 0;
+  function avatarHTML(id) {
+    const a = AVATARS.find((x) => x.id === id) || AVATARS[0];
+    if (a.src) return `<img src="${a.src}" alt="" style="width:100%;height:100%;object-fit:cover">`;
+    // Mirrored 5x5 pixel sprite from the seed: a retro "identicon".
+    let s = a.seed * 9301 + 49297, rects = "";
+    const rnd = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
+    for (let y = 0; y < 5; y++) for (let x = 0; x < 3; x++) {
+      if (rnd() > 0.45) {
+        rects += `<rect x="${20 + x * 12}" y="${20 + y * 12}" width="12" height="12"/>`;
+        if (x < 2) rects += `<rect x="${20 + (4 - x) * 12}" y="${20 + y * 12}" width="12" height="12"/>`;
+      }
+    }
+    const gid = "g" + a.id + "_" + (++avSeq);
+    return `<svg viewBox="0 0 100 100" width="100%" height="100%"><defs><linearGradient id="${gid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a.bg[0]}"/><stop offset="1" stop-color="${a.bg[1]}"/></linearGradient></defs><rect width="100" height="100" fill="url(#${gid})"/><g fill="${a.fg}">${rects}</g></svg>`;
+  }
+  const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  /* ---------------- state ---------------- */
+  let profiles = load(LS_PROFILES, []);
+  let current = null;
+  function load(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }
+  function saveProfiles() { localStorage.setItem(LS_PROFILES, JSON.stringify(profiles)); }
+  const fmt = (n) => n.toLocaleString("en-US");
+
+  let screen = "ps";
+  function show(id) {
+    document.querySelectorAll(".screen").forEach((s) => s.classList.toggle("active", s.id === id));
+    screen = id;
+    if (id === "ps") renderUsers();
+    if (id === "gs") renderGames();
+    if (id === "st") Stacker.enter();
+    if (id !== "st") Stacker.leave();
+  }
+
+  /* ---------------- sound ---------------- */
+  let actx = null;
+  function beep(freq, dur = 0.06, type = "square", vol = 0.06, when = 0) {
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      const t = actx.currentTime + when, o = actx.createOscillator(), g = actx.createGain();
+      o.type = type; o.frequency.setValueAtTime(freq, t);
+      g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g).connect(actx.destination); o.start(t); o.stop(t + dur + 0.02);
+    } catch {}
+  }
+  const tune = (notes, step = 0.09, type = "square") => notes.forEach((f, i) => beep(f, step * 0.95, type, 0.07, i * step));
+
+  /* ================= PROFILE SELECT ================= */
+  let psIndex = 0, managing = false;
+  function renderUsers() {
+    const row = $("#users");
+    row.innerHTML = profiles.map((p, i) => `
+      <button class="user" data-i="${i}">
+        <span class="del" data-del="${i}">X</span>
+        <div class="ring"><div class="av">${avatarHTML(p.avatar)}</div></div>
+        <div class="name">${esc(p.name)}</div>
+        <div class="tok">${fmt(p.tokens)} TOKENS</div>
+      </button>`).join("") + `
+      <button class="user add" data-i="add">
+        <div class="ring"><div class="av"><div class="plus"></div></div></div>
+        <div class="name">Add Profile</div><div class="tok">&nbsp;</div>
+      </button>`;
+    $("#ps").classList.toggle("managing", managing);
+    $("#manageBtn").textContent = managing ? "DONE" : "MANAGE PROFILES";
+    $("#manageBtn").style.display = profiles.length ? "" : "none";
+    psIndex = Math.min(psIndex, profiles.length);
+    highlightUsers();
+  }
+  function highlightUsers() {
+    [...$("#users").children].forEach((el, i) => el.classList.toggle("sel", i === psIndex));
+  }
+  $("#users").addEventListener("click", (e) => {
+    const del = e.target.closest("[data-del]");
+    if (del && managing) {
+      const p = profiles[+del.dataset.del];
+      if (confirm(`Delete ${p.name}?`)) { profiles.splice(+del.dataset.del, 1); saveProfiles(); if (!profiles.length) managing = false; renderUsers(); }
+      return;
+    }
+    const u = e.target.closest(".user"); if (!u) return;
+    psIndex = u.dataset.i === "add" ? profiles.length : +u.dataset.i;
+    choosePs();
+  });
+  $("#users").addEventListener("mouseover", (e) => {
+    const u = e.target.closest(".user"); if (!u) return;
+    const i = u.dataset.i === "add" ? profiles.length : +u.dataset.i;
+    if (i !== psIndex) { psIndex = i; highlightUsers(); }
+  });
+  $("#manageBtn").onclick = () => { managing = !managing; renderUsers(); };
+  function choosePs() {
+    if (psIndex === profiles.length) return openAdd();
+    if (managing) return;
+    current = profiles[psIndex];
+    tune([523, 784], 0.07);
+    show("gs");
+  }
+
+  /* ---------------- add profile ---------------- */
+  let pickAv = AVATARS[0].id;
+  function openAdd() {
+    pickAv = AVATARS[Math.floor(Math.random() * AVATARS.length)].id;
+    $("#nameIn").value = ""; $("#addErr").textContent = "";
+    $("#avgrid").innerHTML = AVATARS.map((a) => `<button class="avpick" data-av="${a.id}">${avatarHTML(a.id)}</button>`).join("");
+    syncAdd();
+    $("#addModal").classList.add("open");
+    setTimeout(() => $("#nameIn").focus(), 30);
+  }
+  function closeAdd() { $("#addModal").classList.remove("open"); }
+  function syncAdd() {
+    $("#pvAv").innerHTML = avatarHTML(pickAv);
+    document.querySelectorAll(".avpick").forEach((b) => b.classList.toggle("on", b.dataset.av === pickAv));
+    $("#saveAdd").disabled = !$("#nameIn").value.trim();
+  }
+  $("#avgrid").addEventListener("click", (e) => { const b = e.target.closest(".avpick"); if (b) { pickAv = b.dataset.av; beep(880, 0.04); syncAdd(); } });
+  $("#nameIn").addEventListener("input", syncAdd);
+  $("#cancelAdd").onclick = closeAdd;
+  $("#saveAdd").onclick = saveAdd;
+  $("#nameIn").addEventListener("keydown", (e) => { if (e.key === "Enter") saveAdd(); if (e.key === "Escape") closeAdd(); e.stopPropagation(); });
+  function saveAdd() {
+    const name = $("#nameIn").value.trim();
+    if (!name) { $("#addErr").textContent = "Enter a name."; return; }
+    if (profiles.some((p) => p.name.toLowerCase() === name.toLowerCase())) { $("#addErr").textContent = "That name is taken."; return; }
+    profiles.push({ id: Date.now().toString(36), name, avatar: pickAv, tokens: 0, created: Date.now() });
+    saveProfiles(); closeAdd(); psIndex = profiles.length - 1; tune([659, 880, 1046], 0.07); renderUsers();
+  }
+
+  /* ================= GAME SELECT ================= */
+  const GAMES = [
+    { id: "megastacker", title: "MEGA\nSTACKER", sub: "Stack to the Major Prize", art: stackerArt },
+    { id: null, title: "COMING\nSOON", sub: "Slot 2" },
+    { id: null, title: "COMING\nSOON", sub: "Slot 3" },
+    { id: null, title: "COMING\nSOON", sub: "Slot 4" },
+  ];
+  let gsIndex = 0;
+  function stackerArt() {
+    // Mini LED board for the tile.
+    const lit = { 11: [2, 3, 4], 10: [2, 3, 4], 9: [3, 4], 8: [3, 4], 7: [3], 6: [3] };
+    let cells = "";
+    for (let r = 0; r < 12; r++) for (let c = 0; c < 7; c++) {
+      const on = (lit[r] || []).includes(c);
+      cells += `<rect x="${c * 15}" y="${r * 15}" width="12" height="12" rx="2" fill="${on ? "#ff2a36" : c === 3 ? "#4b0e14" : "#1b1b1b"}"/>`;
+    }
+    return `<div class="art" style="background:radial-gradient(circle at 50% 30%,#3a0d2a,#0d0d14 70%)">
+      <svg viewBox="-20 -14 145 200" width="100%" height="100%" style="filter:drop-shadow(0 0 8px rgba(255,42,54,.5))">${cells}</svg></div>`;
+  }
+  function renderMe(el) {
+    el.innerHTML = `<div class="av">${avatarHTML(current.avatar)}</div><div><div class="n">${esc(current.name)}</div><div class="t">${fmt(current.tokens)} TOKENS</div></div>`;
+  }
+  function renderGames() {
+    renderMe($("#me"));
+    $("#shelf").innerHTML = GAMES.map((g, i) => `
+      <button class="game ${g.id ? "" : "locked"}" data-i="${i}">
+        ${g.art ? g.art() : `<div class="art"></div>`}
+        <div class="label"><div class="title">${g.title.replace("\n", "<br>")}</div><div class="sub">${g.sub}</div></div>
+      </button>`).join("");
+    highlightGames();
+  }
+  function highlightGames() {
+    [...$("#shelf").children].forEach((el, i) => el.classList.toggle("sel", i === gsIndex));
+    const g = GAMES[gsIndex];
+    $("#selname").textContent = g.id ? g.title.replace("\n", " ") : "";
+  }
+  $("#shelf").addEventListener("click", (e) => { const b = e.target.closest(".game"); if (b) { gsIndex = +b.dataset.i; launch(); } });
+  $("#shelf").addEventListener("mouseover", (e) => { const b = e.target.closest(".game"); if (b && +b.dataset.i !== gsIndex) { gsIndex = +b.dataset.i; highlightGames(); } });
+  function launch() {
+    const g = GAMES[gsIndex];
+    if (!g.id) { beep(120, 0.12, "sawtooth"); return; }
+    tune([392, 523, 659, 784], 0.06);
+    show("st");
+  }
+  setInterval(() => { $("#clock").textContent = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); }, 1000);
+
+  /* ================= MEGA STACKER =================
+   * Rules follow LAI Games' Stacker / Mega Stacker:
+   *  - 7 columns. 12 levels on this cabinet: Ticket Level on 9, Major Prize on 12.
+   *  - Start with 3 blocks; the row drops to 2 blocks and then to 1 block
+   *    automatically as you climb (Stacker: 3 -> 2 at level 4 -> 1 at level 10,
+   *    scaled here to 3 -> 2 at level 5 -> 1 at level 10).
+   *  - One button. Blocks not directly above the row below are lost. Miss them all: game over.
+   *  - Each level moves faster (P08 difficulty sets the overall speed).
+   *  - Ticket Level: collect the tickets, or CONTINUE for the Major Prize. Continue and
+   *    fail and you get nothing (except a mercy payout, P16/P17).
+   *  - Odds control (P09 / P10): until the machine is "due", the timing window on a
+   *    prize level is a few milliseconds wide. Miss it and the block slips one more
+   *    column, so it looks aligned and still misses. Once due, the window is the whole
+   *    time the block sits there.
+   * ================================================= */
+  const COLS = 7, ROWS = 12, TICKET = 9, MAJOR = 12;
+  const MINOR_PRIZE = 100, MAJOR_PRIZE = 1000;
+  const DEFAULTS = { p08: 4, odds: true, p09: 4, p10: 100, p17: 1, plays: 0, sinceMinor: 0, sinceMajor: 0 };
+  let machine = Object.assign({}, DEFAULTS, load(LS_MACHINE, {}));
+  const saveMachine = () => localStorage.setItem(LS_MACHINE, JSON.stringify(machine));
+
+  const Stacker = (() => {
+    const board = $("#board");
+    const cells = [];
+    let grid;              // grid[level-1] = Set of lit columns, for stopped rows
+    let state = "attract"; // attract | play | choice | over
+    let level, width, pos, dir, stepMs, lastStep, raf, lastStepAt, timers = [];
+    let attractT = 0, attractRaf;
+
+    // Build board once
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+      const d = document.createElement("div");
+      d.className = "cell" + (c === 3 ? " redcol" : "");
+      board.appendChild(d); cells.push(d);
+    }
+    const bar = (lvl, txt, cls) => {
+      const b = document.createElement("div");
+      b.className = "lvlbar " + cls; b.textContent = txt;
+      b.style.top = `calc(${ROWS - lvl} * (var(--c) + 4px))`;
+      board.appendChild(b);
+    };
+    bar(MAJOR, "MAJOR PRIZE", "major");
+    bar(TICKET, "TICKET LEVEL", "ticket");
+    ["#railL", "#railR"].forEach((s) => { $(s).innerHTML = "<i></i>".repeat(10); });
+
+    const cellAt = (lvl, col) => cells[(ROWS - lvl) * COLS + col];
+    const widthFor = (lvl) => (lvl >= 10 ? 1 : lvl >= 5 ? 2 : 3);
+    const speedFor = (lvl) => {
+      const base = [230, 195, 165, 140, 120][machine.p08 - 1] || 140;
+      return Math.max(42, base * Math.pow(0.9, lvl - 1));
+    };
+
+    function paint() {
+      for (let l = 1; l <= ROWS; l++) for (let c = 0; c < COLS; c++) {
+        const on = grid[l - 1].has(c) || (state === "play" && l === level && c >= pos && c < pos + width);
+        cellAt(l, c).className = "cell" + (c === 3 ? " redcol" : "") + (on ? " lit" : "");
+      }
+      $("#lvlOut").textContent = state === "attract" ? "--" : String(level).padStart(2, "0");
+      $("#tokOut").textContent = fmt(current.tokens);
+    }
+    function clearTimers() { timers.forEach(clearTimeout); timers = []; cancelAnimationFrame(raf); cancelAnimationFrame(attractRaf); }
+    const later = (fn, ms) => timers.push(setTimeout(fn, ms));
+
+    /* ---- attract mode: chasing lights ---- */
+    function attract() {
+      state = "attract"; clearTimers();
+      $("#attract").style.display = ""; hideMsg();
+      grid = Array.from({ length: ROWS }, () => new Set());
+      const loop = (t) => {
+        if (t - attractT > 90) {
+          attractT = t;
+          const k = Math.floor(t / 90);
+          for (let l = 1; l <= ROWS; l++) for (let c = 0; c < COLS; c++) {
+            const on = ((l + c + k) % 9 === 0) || ((l - c + k + 50) % 11 === 0);
+            cellAt(l, c).className = "cell" + (c === 3 ? " redcol" : "") + (on ? " lit" : "");
+          }
+          rails(k);
+        }
+        attractRaf = requestAnimationFrame(loop);
+      };
+      attractRaf = requestAnimationFrame(loop);
+      $("#lvlOut").textContent = "--"; $("#tokOut").textContent = fmt(current.tokens);
+    }
+    function rails(k) {
+      document.querySelectorAll(".rail i").forEach((el, i) => el.classList.toggle("on", (i + k) % 5 === 0));
+    }
+
+    /* ---- play ---- */
+    function start() {
+      clearTimers(); hideMsg();
+      $("#attract").style.display = "none";
+      grid = Array.from({ length: ROWS }, () => new Set());
+      machine.plays++; machine.sinceMinor++; machine.sinceMajor++; saveMachine();
+      state = "play"; level = 1; width = 3;
+      beginRow();
+      tune([262, 330, 392, 523], 0.07);
+    }
+    function beginRow() {
+      width = Math.min(width, widthFor(level));
+      stepMs = speedFor(level);
+      // Enter from a random side, as the cabinet does.
+      if (Math.random() < 0.5) { pos = 0; dir = 1; } else { pos = COLS - width; dir = -1; }
+      lastStep = performance.now(); lastStepAt = lastStep;
+      paint();
+      const loop = (t) => {
+        if (state !== "play") return;
+        if (t - lastStep >= stepMs) {
+          lastStep += stepMs;
+          if (t - lastStep > stepMs) lastStep = t;
+          advance();
+          lastStepAt = performance.now();
+          paint();
+          beep(level < TICKET ? 1500 : 1900, 0.012, "square", 0.025);
+        }
+        raf = requestAnimationFrame(loop);
+      };
+      raf = requestAnimationFrame(loop);
+      rails(level);
+    }
+    function advance() {
+      // Bounce within the 7 columns.
+      if (pos + dir < 0 || pos + dir + width > COLS) dir = -dir;
+      pos += dir;
+    }
+    function isDue(lvl) {
+      if (!machine.odds) return true;
+      if (lvl === MAJOR) return machine.sinceMajor >= machine.p10 || Math.random() < 1 / Math.max(1, machine.p10 - machine.sinceMajor);
+      if (lvl === TICKET) return machine.sinceMinor >= machine.p09 || Math.random() < 1 / Math.max(1, machine.p09 - machine.sinceMinor);
+      return true;
+    }
+    function press(evtTime) {
+      if (state === "attract" || state === "over") return start();
+      if (state !== "play") return;
+      cancelAnimationFrame(raf);
+      const now = evtTime || performance.now();
+
+      // Odds control on prize levels: tiny window, else the block slips a column.
+      if ((level === TICKET || level === MAJOR) && !isDue(level)) {
+        const windowMs = level === MAJOR ? 6 : 12;
+        if (now - lastStepAt > windowMs) advance();
+      }
+
+      const below = level === 1 ? null : grid[level - 2];
+      const row = new Set(), lost = [];
+      for (let c = pos; c < pos + width; c++) {
+        if (!below || below.has(c)) row.add(c); else lost.push(c);
+      }
+      grid[level - 1] = row;
+      state = "anim";
+      paint();
+      lost.forEach((c) => (cellAt(level, c).className = "cell lost"));
+      if (lost.length) beep(180, 0.25, "sawtooth", 0.08); else beep(880, 0.05, "square", 0.07);
+
+      later(() => {
+        lost.forEach((c) => (cellAt(level, c).className = "cell" + (c === 3 ? " redcol" : "")));
+        if (!row.size) return lose();
+        width = row.size;
+        if (level === MAJOR) return winMajor();
+        if (level === TICKET) return ticketChoice();
+        level++; state = "play"; beginRow();
+      }, lost.length ? 520 : 160);
+    }
+
+    /* ---- outcomes ---- */
+    function award(n) { current.tokens += n; saveProfiles(); $("#tokOut").textContent = fmt(current.tokens); renderMe($("#me2")); }
+    let choiceSel = 1, choiceT;
+    function ticketChoice() {
+      state = "choice"; choiceSel = 1;
+      tune([523, 659, 784, 1046], 0.08);
+      let left = 10;
+      const draw = () => showMsg(`
+        <h3 style="color:var(--cyan)">TICKET LEVEL</h3>
+        <p>Take ${MINOR_PRIZE} tokens now, or keep going for the ${fmt(MAJOR_PRIZE)} token Major Prize.<br>Miss and you win nothing.</p>
+        <div class="choice">
+          <button class="btn ${choiceSel === 0 ? "on" : ""}" data-c="0">COLLECT ${MINOR_PRIZE}</button>
+          <button class="btn ${choiceSel === 1 ? "on" : ""}" data-c="1">CONTINUE</button>
+        </div>
+        <div class="timer">LEFT / RIGHT TO CHOOSE, SPACE TO CONFIRM &nbsp; ${left}</div>`);
+      draw();
+      $("#msgBox").onclick = (e) => { const b = e.target.closest("[data-c]"); if (b) { choiceSel = +b.dataset.c; confirmChoice(); } };
+      Stacker._redraw = draw;
+      clearInterval(choiceT);
+      choiceT = setInterval(() => { left--; if (left <= 0) { choiceSel = 0; confirmChoice(); } else draw(); }, 1000);
+    }
+    function confirmChoice() {
+      if (state !== "choice") return;
+      clearInterval(choiceT); hideMsg();
+      if (choiceSel === 0) {
+        machine.sinceMinor = 0; saveMachine();
+        award(MINOR_PRIZE);
+        celebrate(`<h3 style="color:var(--cyan)">YOU WIN</h3><p>${MINOR_PRIZE} tokens added to ${esc(current.name)}.</p>`);
+      } else {
+        machine.sinceMinor = 0; saveMachine();
+        level++; state = "play"; beep(1200, 0.08); beginRow();
+      }
+    }
+    function winMajor() {
+      machine.sinceMajor = 0; saveMachine();
+      award(MAJOR_PRIZE);
+      celebrate(`<h3 style="color:var(--yellow)">MAJOR PRIZE</h3><p>${fmt(MAJOR_PRIZE)} tokens added to ${esc(current.name)}.</p>`, true);
+    }
+    // Flash the board, spelling WIN, as the cabinet does.
+    const WIN = [
+      "1000001", "1000001", "1001001", "0110110", "0000000",
+      "0011100", "0001000", "0011100", "0000000",
+      "1000101", "1001101", "1010001",
+    ].reverse();
+    function celebrate(html, big) {
+      state = "over";
+      const notes = big ? [523, 659, 784, 1046, 784, 1046, 1318, 1568] : [659, 784, 1046];
+      tune(notes, 0.11);
+      let n = 0;
+      const flash = () => {
+        for (let l = 1; l <= ROWS; l++) for (let c = 0; c < COLS; c++) {
+          const on = n % 2 === 0 && WIN[l - 1][c] === "1";
+          cellAt(l, c).className = "cell" + (c === 3 ? " redcol" : "") + (on ? " win" : "");
+        }
+        rails(n);
+        if (++n < 12) later(flash, 220); else { paint(); over(html); }
+      };
+      flash();
+    }
+    function lose() {
+      state = "over";
+      tune([392, 330, 262, 196], 0.14, "triangle");
+      // Mercy (P16 = 1): paid after any game that ends without a prize.
+      const m = machine.p17 > 0 ? machine.p17 : 0;
+      if (m) award(m);
+      paint();
+      over(`<h3 style="color:var(--pink)">GAME OVER</h3><p>Reached level ${level}.${m ? ` Mercy payout: ${m} token${m > 1 ? "s" : ""}.` : ""}</p>`);
+    }
+    function over(html) {
+      showMsg(html + `<div class="timer">SPACE TO PLAY AGAIN &nbsp; ESC TO EXIT</div>`);
+      later(() => { if (state === "over") attract(); }, 12000);
+    }
+    function showMsg(html) { $("#msgBox").innerHTML = html; $("#msg").classList.add("show"); }
+    function hideMsg() { $("#msg").classList.remove("show"); $("#msgBox").onclick = null; }
+
+    return {
+      enter() { renderMe($("#me2")); attract(); },
+      leave() { clearTimers(); clearInterval(choiceT); state = "attract"; },
+      press,
+      key(e) {
+        if (state === "choice") {
+          if (e.key === "ArrowLeft") { choiceSel = 0; beep(700, 0.03); Stacker._redraw(); }
+          else if (e.key === "ArrowRight") { choiceSel = 1; beep(700, 0.03); Stacker._redraw(); }
+          else if (e.code === "Space" || e.key === "Enter") confirmChoice();
+          return;
+        }
+        if (e.code === "Space") press(e.timeStamp);
+      },
+      get state() { return state; },
+    };
+  })();
+
+  // Big button visual + mouse/touch.
+  const big = $("#bigbtn");
+  const down = () => big.classList.add("down"), up = () => big.classList.remove("down");
+  big.addEventListener("pointerdown", (e) => { down(); Stacker.press(e.timeStamp); });
+  big.addEventListener("pointerup", up); big.addEventListener("pointerleave", up);
+
+  /* ---------------- operator panel ---------------- */
+  function openOps() {
+    $("#p08").value = machine.p08; $("#pOdds").checked = machine.odds;
+    $("#p09").value = machine.p09; $("#p10").value = machine.p10; $("#p17").value = machine.p17;
+    $("#opModal").classList.add("open");
+  }
+  const clamp = (v, a, b, d) => { v = parseInt(v, 10); return isNaN(v) ? d : Math.min(b, Math.max(a, v)); };
+  $("#opBtn").onclick = (e) => { e.currentTarget.blur(); openOps(); };
+  $("#opSave").onclick = () => {
+    machine.p08 = clamp($("#p08").value, 1, 5, 4); machine.odds = $("#pOdds").checked;
+    machine.p09 = clamp($("#p09").value, 1, 5, 4); machine.p10 = clamp($("#p10").value, 1, 1200, 100);
+    machine.p17 = clamp($("#p17").value, 0, 50, 1);
+    saveMachine(); $("#opModal").classList.remove("open");
+  };
+  $("#opReset").onclick = () => { Object.assign(machine, { p08: 4, odds: true, p09: 4, p10: 100, p17: 1 }); openOps(); };
+  $("#opModal").addEventListener("click", (e) => { if (e.target.id === "opModal") e.currentTarget.classList.remove("open"); });
+
+  /* ---------------- keyboard ---------------- */
+  document.addEventListener("keydown", (e) => {
+    if ($("#addModal").classList.contains("open")) { if (e.key === "Escape") closeAdd(); return; }
+    if ($("#opModal").classList.contains("open")) { if (e.key === "Escape") $("#opModal").classList.remove("open"); return; }
+    if (e.code === "Space") e.preventDefault();
+    if (screen === "ps") {
+      const n = profiles.length + 1;
+      if (e.key === "ArrowRight") { psIndex = (psIndex + 1) % n; beep(660, 0.03); highlightUsers(); }
+      if (e.key === "ArrowLeft") { psIndex = (psIndex - 1 + n) % n; beep(660, 0.03); highlightUsers(); }
+      if (e.key === "Enter" || e.code === "Space") choosePs();
+    } else if (screen === "gs") {
+      if (e.key === "ArrowRight") { gsIndex = (gsIndex + 1) % GAMES.length; beep(660, 0.03); highlightGames(); }
+      if (e.key === "ArrowLeft") { gsIndex = (gsIndex - 1 + GAMES.length) % GAMES.length; beep(660, 0.03); highlightGames(); }
+      if (e.key === "Enter" || e.code === "Space") launch();
+      if (e.key === "Escape" || e.key === "Backspace") { beep(330, 0.05); show("ps"); }
+    } else if (screen === "st") {
+      if (e.key === "Escape") { show("gs"); return; }
+      if (e.repeat) return;
+      if (e.code === "Space") down();
+      Stacker.key(e);
+    }
+  });
+  document.addEventListener("keyup", (e) => { if (e.code === "Space") up(); });
+
+  renderUsers();
+})();
+</script>
+</body>
+</html>
