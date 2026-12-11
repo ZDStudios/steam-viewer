@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Arcade</title>
-<meta name="claude:search" content="A retro neon arcade cabinet menu with a console-style profile picker, profile creation with pixel avatars, and a game select shelf. Games include a block stacking arcade game and a lock picking timing game. The stacker: stop the moving lights with one button, stack them to the Ticket Level for 100 tokens or keep going to the Major Prize for 1,000 tokens.">
+<meta name="claude:search" content="A neon arcade menu with a console-style profile picker, profile creation with pixel avatars, and a game select shelf. Games include a block stacking arcade game and a lock picking timing game. The stacker: stop the moving lights with one button, stack them to the Ticket Level for 100 tokens or keep going to the Major Prize for 1,000 tokens.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Michroma&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Michroma&family=Sora:wght@500;700;800&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
   :root {
     --bg: #0b0b14;
@@ -162,63 +162,66 @@
   .ops input[type=number] { width: 90px; background: var(--panel); color: var(--text); border: 2px solid var(--line); border-radius: 10px; padding: 8px; font: 500 15px var(--sans); }
   .ops input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--cyan); }
 
-  /* ---------- retro cabinet skin (game screens) ---------- */
-  .retro { -webkit-font-smoothing: none; font-smooth: never;
+  /* ---------- modern skin (game screens) ---------- */
+  body.ingame::before { display: none; }
+  .skin { --glass: rgba(255,255,255,.045); --edge: rgba(255,255,255,.09); font-family: var(--sans);
     background:
-      radial-gradient(1px 1px at 20px 30px, #fff 50%, transparent 51%) 0 0 / 140px 120px,
-      radial-gradient(1px 1px at 90px 80px, #9fdcff 50%, transparent 51%) 0 0 / 170px 150px,
-      radial-gradient(2px 2px at 50px 110px, #ffd23d 50%, transparent 51%) 0 0 / 260px 210px,
-      linear-gradient(#090414 0%, #1a0630 55%, #2b0838 72%, #090414 72.2%);
+      radial-gradient(700px 500px at 12% 8%, rgba(255,61,127,.22), transparent 60%),
+      radial-gradient(800px 600px at 92% 95%, rgba(46,230,255,.18), transparent 60%),
+      radial-gradient(600px 400px at 70% 10%, rgba(140,90,255,.16), transparent 60%),
+      #07070d;
   }
-  .retro::before { /* synthwave floor grid */
-    content: ""; position: absolute; left: -50%; right: -50%; bottom: 0; height: 28%; z-index: 0; pointer-events: none;
-    background:
-      repeating-linear-gradient(90deg, rgba(255,61,127,.55) 0 2px, transparent 2px 80px),
-      repeating-linear-gradient(0deg, rgba(255,61,127,.55) 0 2px, transparent 2px 40px);
-    transform: perspective(300px) rotateX(60deg); transform-origin: top;
-    mask-image: linear-gradient(transparent, #000 40%);
+  .skin::before { /* faint dot grid */
+    content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+    background: radial-gradient(rgba(255,255,255,.07) 1px, transparent 1.5px) 0 0 / 28px 28px;
+    mask-image: radial-gradient(ellipse at center, #000 30%, transparent 80%);
   }
-  .retro::after { /* CRT: scanlines, aperture mask, vignette, flicker */
-    content: ""; position: absolute; inset: 0; z-index: 9; pointer-events: none;
-    background:
-      repeating-linear-gradient(0deg, rgba(0,0,0,.28) 0 2px, transparent 2px 4px),
-      repeating-linear-gradient(90deg, rgba(255,0,0,.035) 0 1px, rgba(0,255,0,.035) 1px 2px, rgba(0,0,255,.035) 2px 3px),
-      radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.75) 100%);
-    animation: flicker 4s steps(1) infinite;
-  }
-  @keyframes flicker { 0%,100% { opacity: 1; } 47% { opacity: .9; } 48% { opacity: 1; } 82% { opacity: .94; } }
-  .retro .cab, .retro .top { z-index: 3; }
-  .retro .me .n { font-family: var(--pixel); font-size: 12px; }
-  .retro .me .av, .retro .me .av svg { border-radius: 0; image-rendering: pixelated; }
-  .retro .linkbtn { border-radius: 0; box-shadow: 4px 4px 0 #000; }
-  .px { clip-path: polygon(0 8px, 8px 8px, 8px 0, calc(100% - 8px) 0, calc(100% - 8px) 8px, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 8px calc(100% - 8px), 0 calc(100% - 8px)); }
-  .retro .marquee .a, .retro .marquee .b { text-shadow: 3px 3px 0 #b0151f, 6px 6px 0 #5a0a10, 9px 9px 0 #000; }
-  .retro .board-wrap { border-radius: 0; border: 0; background: #0d0d0d;
-    box-shadow: inset 0 0 0 4px #000, inset 0 0 0 8px #3a3a3a, inset 0 0 0 10px #000, 10px 10px 0 #000; outline: 6px solid #6dd49a; outline-offset: 0; }
-  .retro .cell { border-radius: 0; box-shadow: inset 0 0 0 2px #0a0a0a, inset 3px 3px 0 #1f1f1f; }
-  .retro .cell.redcol { box-shadow: inset 0 0 0 2px #0a0a0a, inset 3px 3px 0 #63121a; }
-  .retro .cell.lit { background: #ff2a36; box-shadow: inset 0 0 0 2px #0a0a0a, inset 6px 6px 0 #ff9aa0, inset -6px -6px 0 #a3000c, 0 0 18px rgba(255,42,54,.8); }
-  .retro .cell.lit::after { inset: auto; left: 10px; top: 10px; width: 6px; height: 6px; border-radius: 0; background: #fff; }
-  .retro .cell.win { box-shadow: inset 0 0 0 2px #0a0a0a, inset 6px 6px 0 #fff3b0, inset -6px -6px 0 #b88a00, 0 0 18px var(--yellow); }
-  .retro .rail i { border-radius: 0; width: 12px; height: 12px; box-shadow: 0 0 0 3px #0d0d0d, inset 0 0 0 2px rgba(255,255,255,.5); }
-  .retro .rail i.on { background: #fff; box-shadow: 0 0 0 3px #0d0d0d, 0 0 10px #fff; }
-  .retro .arw { filter: none; }
-  .retro .arw path { stroke-linejoin: miter; }
-  .retro .panel, .retro .prize { border-radius: 0; border: 0; box-shadow: inset 0 0 0 3px #000, inset 0 0 0 6px var(--edge, #3a3a66), 6px 6px 0 #000; }
-  .retro .panel { background: #14142a; }
-  .retro .prize { --edge: #a0307a; background: #2a0f3a; }
-  .retro .prize.tk { --edge: #2a8ab0; background: #0c2434; }
-  .retro .bigbtn { box-shadow: 0 10px 0 #5a0610, 0 14px 0 #000; border-color: #111; }
-  .retro .bigbtn.down { box-shadow: 0 2px 0 #5a0610, 0 6px 0 #000; }
-  .retro .msg .box { border-radius: 0; border: 0; background: #0b0b18; box-shadow: inset 0 0 0 4px #000, inset 0 0 0 8px var(--cyan), 10px 10px 0 #000; padding: 32px 36px; }
-  .retro .msg p { font-family: var(--pixel); font-size: 10px; line-height: 2; }
-  .retro .btn { border-radius: 0; box-shadow: 4px 4px 0 #000; }
-  .retro .btn:active { transform: translate(4px, 4px); box-shadow: none; }
-  .lockwrap { position: relative; padding: 12px; background: #0d0d0d;
-    box-shadow: inset 0 0 0 4px #000, inset 0 0 0 8px #3a3a3a, inset 0 0 0 10px #000, 10px 10px 0 #000; outline: 6px solid var(--cyan); }
-  #lockCv { display: block; height: min(70vh, 720px); aspect-ratio: 230 / 280; width: auto; image-rendering: pixelated; }
-  #lb .marquee { font-size: 26px; margin-bottom: 10px; } #lb .marquee .b { font-size: 32px; }
-  .retro .prize .v.sm { font-size: 12px; line-height: 1.8; white-space: normal; }
+  .skin .cab, .skin .top { z-index: 3; }
+  .skin .me .av { border-width: 2px; }
+  .skin .me .n { font-family: "Sora", var(--sans); font-weight: 700; }
+  .skin .me .t { font-family: "Sora", var(--sans); font-size: 12px; font-weight: 500; }
+  .skin .linkbtn { font-family: "Sora", var(--sans); font-size: 12px; background: var(--glass); border-color: var(--edge); backdrop-filter: blur(12px); }
+  .skin .hint { font-family: "Sora", var(--sans); font-size: 12px; }
+  .skin .marquee { font-family: "Sora", var(--sans); font-weight: 800; font-size: 40px; letter-spacing: -1px; line-height: 1; margin-bottom: 18px; }
+  .skin .marquee .a, .skin .marquee .b { display: inline; font-size: inherit; text-shadow: none;
+    background: linear-gradient(90deg, #ffd23d, #ff8a3d 45%, #ff3d7f); -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 6px 24px rgba(255,90,90,.35)); }
+  .skin .marquee .a { margin-right: .28em; }
+  .skin .board-wrap { border-radius: 28px; border: 1px solid var(--edge); background: linear-gradient(180deg, #11111b, #0a0a12);
+    box-shadow: 0 0 0 1px rgba(0,0,0,.6), 0 30px 80px rgba(0,0,0,.65), 0 0 80px rgba(109,212,154,.12); }
+  .skin .rail { background: linear-gradient(#ff5b6b 0 var(--red), #4be3a0 var(--red)); opacity: .92; }
+  .skin .rail i { width: 10px; height: 10px; background: rgba(0,0,0,.45); box-shadow: inset 0 0 0 2px rgba(255,255,255,.35); }
+  .skin .rail i.on { background: #fff; box-shadow: 0 0 12px #fff; }
+  .skin .cell { border-radius: 9px; background: #15151f; box-shadow: inset 0 1px 0 rgba(255,255,255,.04); transition: background .08s, box-shadow .08s; }
+  .skin .cell.redcol { background: #2a0e18; }
+  .skin .cell.lit { background: linear-gradient(160deg, #ff6b78, #ff2238 55%, #c50f25); box-shadow: 0 0 22px rgba(255,40,60,.65), inset 0 1px 0 rgba(255,255,255,.45); }
+  .skin .cell.lit::after { inset: 18% 18% auto 18%; height: 22%; border-radius: 6px; background: linear-gradient(rgba(255,255,255,.55), rgba(255,255,255,0)); }
+  .skin .cell.win { background: linear-gradient(160deg, #fff0a8, #ffd23d 55%, #e0a400); box-shadow: 0 0 22px rgba(255,210,61,.7); }
+  .skin .lvlbar text { stroke: #0a0a12; }
+  .skin .panel, .skin .prize { border-radius: 20px; background: var(--glass); border: 1px solid var(--edge); backdrop-filter: blur(16px);
+    box-shadow: 0 10px 30px rgba(0,0,0,.35); text-align: left; }
+  .skin .panel .k, .skin .prize .k { font-family: var(--sans); font-size: 12px; font-weight: 500; letter-spacing: .4px; color: var(--dim); }
+  .skin .panel .v, .skin .prize .v { font-family: "Sora", var(--sans); font-weight: 700; font-size: 24px; letter-spacing: -.5px; }
+  .skin .prize { background: linear-gradient(135deg, rgba(255,61,127,.16), rgba(255,210,61,.06)); }
+  .skin .prize .v { color: #ffd23d; margin-top: 4px; }
+  .skin .prize.tk { background: linear-gradient(135deg, rgba(46,230,255,.14), rgba(46,230,255,.03)); }
+  .skin .bigbtn { border: 6px solid rgba(255,255,255,.08); background: radial-gradient(circle at 38% 30%, #ff8a94, #ff2238 45%, #a10a1c);
+    box-shadow: 0 14px 30px rgba(255,34,56,.35), 0 6px 0 #6d0712, inset 0 -6px 14px rgba(0,0,0,.25); }
+  .skin .bigbtn.down { transform: translateY(5px); box-shadow: 0 6px 18px rgba(255,34,56,.5), 0 1px 0 #6d0712, inset 0 -3px 8px rgba(0,0,0,.3); }
+  .skin .btncap { font-family: "Sora", var(--sans); font-size: 12px; letter-spacing: .5px; }
+  .skin .attract { font-family: "Sora", var(--sans); font-weight: 600; font-size: 15px; letter-spacing: 2px; color: #fff; animation: breathe 1.8s ease-in-out infinite; }
+  @keyframes breathe { 50% { opacity: .35; } }
+  .skin .msg { backdrop-filter: blur(2px); background: rgba(5,5,10,.3); }
+  .skin .msg .box { border-radius: 26px; border: 1px solid var(--edge); background: rgba(16,16,26,.82); backdrop-filter: blur(20px);
+    box-shadow: 0 30px 80px rgba(0,0,0,.6); padding: 32px 36px; }
+  .skin .msg h3 { font-family: "Sora", var(--sans); font-weight: 800; font-size: 28px; letter-spacing: -.5px; }
+  .skin .msg p { font-size: 16px; color: #c9c7e0; }
+  .skin .timer { font-family: var(--sans); font-size: 13px; letter-spacing: .5px; }
+  .skin .btn { font-family: "Sora", var(--sans); font-weight: 700; font-size: 14px; }
+  .lockwrap { position: relative; border-radius: 32px; overflow: hidden; border: 1px solid rgba(255,255,255,.09);
+    box-shadow: 0 30px 80px rgba(0,0,0,.65), 0 0 80px rgba(46,230,255,.14); }
+  #lockCv { display: block; height: min(68vh, 700px); aspect-ratio: 230 / 280; width: auto; }
+  #lb .marquee { font-size: 36px; margin-bottom: 14px; }
   @media (max-height: 820px) { .board-wrap { --c: 40px; } .marquee { font-size: 26px; } .marquee .b { font-size: 30px; } }
   @media (max-height: 680px) { .board-wrap { --c: 32px; } }
 </style>
@@ -276,7 +279,7 @@
 </section>
 
 <!-- ============ MEGA STACKER ============ -->
-<section class="screen st retro" id="st">
+<section class="screen st skin" id="st">
   <div class="top">
     <div class="me" id="me2"></div>
     <div style="display:flex;gap:18px;align-items:center">
@@ -296,10 +299,10 @@
       </div>
     </div>
     <div class="side">
-      <div class="prize px"><div class="k">MAJOR PRIZE</div><div class="v">1,000 TOKENS</div></div>
+      <div class="prize"><div class="k">MAJOR PRIZE</div><div class="v">1,000 TOKENS</div></div>
       <div class="prize tk px"><div class="k" style="color:var(--cyan)">TICKET LEVEL</div><div class="v">100 TOKENS</div></div>
-      <div class="panel px"><div class="k">LEVEL</div><div class="v" id="lvlOut">--</div></div>
-      <div class="panel px"><div class="k">TOKENS</div><div class="v" id="tokOut" style="color:var(--yellow)">0</div></div>
+      <div class="panel"><div class="k">LEVEL</div><div class="v" id="lvlOut">--</div></div>
+      <div class="panel"><div class="k">TOKENS</div><div class="v" id="tokOut" style="color:var(--yellow)">0</div></div>
       <div>
         <div class="bigbtn" id="bigbtn"></div>
         <div class="btncap">START / STOP &nbsp;[SPACE]</div>
@@ -310,7 +313,7 @@
 </section>
 
 <!-- ============ LOCK BREAKER ============ -->
-<section class="screen st retro" id="lb">
+<section class="screen st skin" id="lb">
   <div class="top">
     <div class="me" id="me3"></div>
     <div class="hint"><span class="key">ESC</span> EXIT</div>
@@ -319,17 +322,17 @@
     <div class="side spacer" aria-hidden="true"></div>
     <div>
       <div class="marquee"><span class="a">LOCK</span><span class="b">BREAKER</span></div>
-      <div class="lockwrap px">
-        <canvas id="lockCv" width="230" height="280"></canvas>
+      <div class="lockwrap">
+        <canvas id="lockCv" width="920" height="1120"></canvas>
       </div>
       <div class="attract" id="lbAttract" style="position:static;margin-top:22px">PRESS SPACE TO START</div>
     </div>
     <div class="side">
-      <div class="prize px"><div class="k">50 IN A ROW</div><div class="v">500 TOKENS</div></div>
-      <div class="prize tk px"><div class="k">TICKET PIN</div><div class="v" style="color:#ff8a1f">+3 TICKETS</div></div>
-      <div class="panel px"><div class="k">STREAK</div><div class="v" id="lbLvl">--</div></div>
-      <div class="panel px"><div class="k">BEST STREAK</div><div class="v" id="lbBest">0</div></div>
-      <div class="panel px"><div class="k">TOKENS / TICKETS</div><div class="v"><span id="lbTok" style="color:var(--yellow)">0</span> <span style="color:var(--dim)">/</span> <span id="lbTix" style="color:#ff8a1f">0</span></div></div>
+      <div class="prize"><div class="k">50 IN A ROW</div><div class="v">500 TOKENS</div></div>
+      <div class="prize tk"><div class="k">TICKET PIN</div><div class="v" style="color:#ff8a1f">+3 TICKETS</div></div>
+      <div class="panel"><div class="k">STREAK</div><div class="v" id="lbLvl">--</div></div>
+      <div class="panel"><div class="k">BEST STREAK</div><div class="v" id="lbBest">0</div></div>
+      <div class="panel"><div class="k">TOKENS / TICKETS</div><div class="v"><span id="lbTok" style="color:var(--yellow)">0</span> <span style="color:var(--dim)">/</span> <span id="lbTix" style="color:#ff8a1f">0</span></div></div>
       <div>
         <div class="bigbtn" id="lbBtn"></div>
         <div class="btncap">PICK &nbsp;[SPACE]</div>
@@ -409,6 +412,7 @@
   function show(id) {
     document.querySelectorAll(".screen").forEach((s) => s.classList.toggle("active", s.id === id));
     screen = id;
+    document.body.classList.toggle("ingame", id === "st" || id === "lb");
     if (id === "ps") renderUsers();
     if (id === "gs") renderGames();
     if (id === "st") Stacker.enter();
@@ -951,72 +955,90 @@
       pops.forEach((p) => { p.y -= 30 * dt; p.l -= dt; });
       pops = pops.filter((p) => p.l > 0);
     }
+    const S = 4; // draw in 230x280 units at 4x for a crisp, smooth image
+    const DISPLAY = '"Sora", "Space Grotesk", system-ui, sans-serif';
+    function glowDot(x, y, r, c0, c1, glow) {
+      g.save(); g.shadowColor = glow; g.shadowBlur = 14;
+      const gr = g.createRadialGradient(x - r * .35, y - r * .35, r * .1, x, y, r);
+      gr.addColorStop(0, c0); gr.addColorStop(1, c1);
+      g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); g.restore();
+    }
     function draw() {
-      g.imageSmoothingEnabled = false;
-      g.fillStyle = "#0d0d0d"; g.fillRect(0, 0, W, H);
-      // backdrop stripes
-      g.fillStyle = "#121220";
-      for (let y = 0; y < H; y += 8) g.fillRect(0, y, W, 4);
+      g.setTransform(S, 0, 0, S, 0, 0);
+      g.imageSmoothingEnabled = true;
+      const bad = state === "jam" || state === "over";
+      const bg = g.createRadialGradient(CX, 150, 20, CX, 150, 220);
+      bg.addColorStop(0, bad ? "#2a0d18" : "#141a2e"); bg.addColorStop(1, "#07070d");
+      g.fillStyle = bg; g.fillRect(0, 0, W, H);
       g.save();
-      if (shake) g.translate(Math.round(Math.sin(performance.now() / 18) * 5 * shake), 0);
+      if (shake) g.translate(Math.sin(performance.now() / 18) * 5 * shake, 0);
       // shackle
       const sy = -lift;
-      const shackle = (w, col) => {
-        g.strokeStyle = col; g.lineWidth = w; g.lineCap = "butt"; g.beginPath();
-        g.moveTo(68, 122 + sy); g.lineTo(68, 72 + sy); g.arc(CX, 72 + sy, 47, Math.PI, 0); g.lineTo(162, 122 + (state === "open" ? 0 : sy)); g.stroke();
-      };
-      shackle(26, "#000"); shackle(20, "#8a93ad"); shackle(8, "#c9d0e6");
+      const sh = g.createLinearGradient(60, 0, 170, 0);
+      sh.addColorStop(0, "#6f7894"); sh.addColorStop(.25, "#e9edf7"); sh.addColorStop(.5, "#9aa3bf"); sh.addColorStop(.75, "#e9edf7"); sh.addColorStop(1, "#6f7894");
+      g.save(); g.shadowColor = "rgba(0,0,0,.5)"; g.shadowBlur = 12; g.shadowOffsetY = 4;
+      g.strokeStyle = sh; g.lineWidth = 17; g.lineCap = "round"; g.beginPath();
+      g.moveTo(68, 126 + sy); g.lineTo(68, 74 + sy); g.arc(CX, 74 + sy, 47, Math.PI, 0); g.lineTo(162, 126 + (state === "open" ? 0 : sy)); g.stroke();
+      g.restore();
       // body
-      const bc = state === "jam" || state === "over" ? "#5a1d2a" : "#3a3f55";
-      g.fillStyle = "#000"; g.fillRect(22, 112, 186, 158);
-      g.fillStyle = bc; g.fillRect(26, 116, 178, 150);
-      g.fillStyle = "rgba(255,255,255,.12)"; g.fillRect(26, 116, 178, 10);
-      g.fillStyle = "rgba(0,0,0,.3)"; g.fillRect(26, 256, 178, 10);
-      [[34, 124], [192, 124], [34, 254], [192, 254]].forEach(([x, y]) => { g.fillStyle = "#000"; g.fillRect(x - 3, y - 3, 8, 8); g.fillStyle = "#9aa3bf"; g.fillRect(x - 2, y - 2, 4, 4); });
-      // dial track
-      g.lineWidth = 22; g.strokeStyle = "#000"; g.beginPath(); g.arc(CX, CY, R, 0, TAU); g.stroke();
-      g.lineWidth = 14; g.strokeStyle = flash ? `rgba(46,230,255,${0.5 + flash / 2})` : "#1c5a6a"; g.beginPath(); g.arc(CX, CY, R, 0, TAU); g.stroke();
-      // tick marks
-      g.fillStyle = "#0d0d0d";
-      for (let k = 0; k < 24; k++) { const q = (k / 24) * TAU; g.fillRect(Math.round(CX + R * Math.sin(q)) - 1, Math.round(CY - R * Math.cos(q)) - 1, 2, 2); }
+      g.save(); g.shadowColor = "rgba(0,0,0,.6)"; g.shadowBlur = 24; g.shadowOffsetY = 10;
+      const body = g.createLinearGradient(0, 112, 0, 270);
+      body.addColorStop(0, bad ? "#5a2033" : "#30364f"); body.addColorStop(1, bad ? "#2a0e18" : "#171a2a");
+      g.fillStyle = body; g.beginPath(); g.roundRect(22, 112, 186, 156, 22); g.fill(); g.restore();
+      g.strokeStyle = "rgba(255,255,255,.10)"; g.lineWidth = 1; g.beginPath(); g.roundRect(22.5, 112.5, 185, 155, 22); g.stroke();
+      const hi = g.createLinearGradient(0, 112, 0, 150);
+      hi.addColorStop(0, "rgba(255,255,255,.10)"); hi.addColorStop(1, "rgba(255,255,255,0)");
+      g.fillStyle = hi; g.beginPath(); g.roundRect(23, 113, 184, 40, [21, 21, 0, 0]); g.fill();
+      // dial face
+      g.fillStyle = "rgba(0,0,0,.35)"; g.beginPath(); g.arc(CX, CY, R + 14, 0, TAU); g.fill();
+      g.save();
+      g.lineWidth = 14; g.strokeStyle = flash ? `rgba(46,230,255,${0.35 + flash * .5})` : "rgba(46,230,255,.16)";
+      if (flash) { g.shadowColor = "#2ee6ff"; g.shadowBlur = 18 * flash; }
+      g.beginPath(); g.arc(CX, CY, R, 0, TAU); g.stroke(); g.restore();
+      g.fillStyle = "rgba(255,255,255,.22)";
+      for (let k = 0; k < 36; k++) { const q = (k / 36) * TAU; g.beginPath(); g.arc(CX + (R + 11) * Math.sin(q), CY - (R + 11) * Math.cos(q), k % 3 ? .6 : 1.1, 0, TAU); g.fill(); }
       // pin
       if (state === "play" || state === "jam") {
         const px = CX + R * Math.sin(t), py = CY - R * Math.cos(t);
         if (ticketPin) {
-          // Ticket: orange stub with notched ends and a dashed tear line.
-          const x = Math.round(px) - 9, y = Math.round(py) - 6;
-          g.fillStyle = "#000"; g.fillRect(x - 1, y - 1, 20, 14);
-          g.fillStyle = "#ff8a1f"; g.fillRect(x, y, 18, 12);
-          g.fillStyle = "#000"; g.fillRect(x, y + 4, 2, 4); g.fillRect(x + 16, y + 4, 2, 4);
-          g.fillStyle = "#ffd9a8"; for (let k = 0; k < 12; k += 3) g.fillRect(x + 12, y + k, 1, 2);
-          g.fillStyle = "#3a1600"; g.fillRect(x + 4, y + 3, 6, 2); g.fillRect(x + 4, y + 7, 5, 2);
-        } else {
-          g.fillStyle = "#000"; g.beginPath(); g.arc(px, py, 8, 0, TAU); g.fill();
-          g.fillStyle = "#ffd23d"; g.beginPath(); g.arc(px, py, 6, 0, TAU); g.fill();
-          g.fillStyle = "#fff6c4"; g.fillRect(Math.round(px) - 3, Math.round(py) - 3, 2, 2);
-        }
+          // Ticket: rounded stub with side notches, tear line and a 3.
+          g.save(); g.translate(px, py); g.shadowColor = "#ff8a1f"; g.shadowBlur = 14;
+          const tg = g.createLinearGradient(-10, -7, 10, 7); tg.addColorStop(0, "#ffb15a"); tg.addColorStop(1, "#ff6a1f");
+          g.fillStyle = tg; g.beginPath();
+          g.moveTo(-8, -7); g.lineTo(8, -7); g.quadraticCurveTo(10, -7, 10, -5); g.lineTo(10, -2.5); g.arc(10, 0, 2.5, -Math.PI / 2, Math.PI / 2, true);
+          g.lineTo(10, 5); g.quadraticCurveTo(10, 7, 8, 7); g.lineTo(-8, 7); g.quadraticCurveTo(-10, 7, -10, 5); g.lineTo(-10, 2.5);
+          g.arc(-10, 0, 2.5, Math.PI / 2, -Math.PI / 2, true); g.lineTo(-10, -5); g.quadraticCurveTo(-10, -7, -8, -7); g.fill();
+          g.shadowBlur = 0; g.strokeStyle = "rgba(255,255,255,.6)"; g.lineWidth = .6; g.setLineDash([1.2, 1.2]);
+          g.beginPath(); g.moveTo(4, -6); g.lineTo(4, 6); g.stroke(); g.setLineDash([]);
+          g.fillStyle = "#3a1200"; g.font = `800 8px ${DISPLAY}`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("3", -2.5, .5);
+          g.restore();
+        } else glowDot(px, py, 6.5, "#fff3b0", "#ffb800", "rgba(255,210,61,.9)");
       }
       // pick
       const sx = Math.sin(a), cy = Math.cos(a);
-      g.lineCap = "butt";
-      g.lineWidth = 8; g.strokeStyle = "#000"; g.beginPath(); g.moveTo(CX + (R - 12) * sx, CY - (R - 12) * cy); g.lineTo(CX + (R + 12) * sx, CY - (R + 12) * cy); g.stroke();
-      g.lineWidth = 4; g.strokeStyle = state === "jam" || state === "over" ? "#ff2a36" : "#ff3d7f"; g.beginPath(); g.moveTo(CX + (R - 10) * sx, CY - (R - 10) * cy); g.lineTo(CX + (R + 10) * sx, CY - (R + 10) * cy); g.stroke();
+      g.save(); g.lineCap = "round"; g.lineWidth = 4.5;
+      g.strokeStyle = bad ? "#ff3b4e" : "#ff3d7f"; g.shadowColor = g.strokeStyle; g.shadowBlur = 12;
+      g.beginPath(); g.moveTo(CX + (R - 10) * sx, CY - (R - 10) * cy); g.lineTo(CX + (R + 10) * sx, CY - (R + 10) * cy); g.stroke(); g.restore();
       // centre readout
-      g.fillStyle = "#000"; g.fillRect(CX - 26, CY - 18, 52, 36);
-      g.fillStyle = "#0b1a20"; g.fillRect(CX - 24, CY - 16, 48, 32);
-      g.font = '16px "Press Start 2P", monospace'; g.textAlign = "center"; g.textBaseline = "middle";
-      const txt = state === "open" ? "OK" : state === "idle" ? "50" : String(Math.max(0, left()));
-      g.fillStyle = state === "open" ? "#3dff9a" : state === "jam" || state === "over" ? "#ff2a36" : "#2ee6ff";
-      g.fillText(txt, CX + 1, CY + 2);
-      // sparks
-      g.fillStyle = "#ffd23d";
-      sparks.forEach((p) => g.fillRect(Math.round(p.x), Math.round(p.y), 2, 2));
-      g.font = '8px "Press Start 2P", monospace'; g.textAlign = "center";
-      pops.forEach((p) => { g.fillStyle = "#000"; g.fillText("+3", p.x + 1, p.y - 11); g.fillStyle = "#ff8a1f"; g.fillText("+3", p.x, p.y - 12); });
+      const txt = state === "open" ? "OPEN" : state === "idle" ? "50" : String(Math.max(0, left()));
+      g.save(); g.textAlign = "center"; g.textBaseline = "middle";
+      g.font = `800 ${txt.length > 2 ? 17 : 28}px ${DISPLAY}`;
+      g.fillStyle = state === "open" ? "#4be3a0" : bad ? "#ff4d5e" : "#ffffff";
+      g.shadowColor = g.fillStyle; g.shadowBlur = 10;
+      g.fillText(txt, CX, CY + 1);
       g.restore();
-      // level banner
-      g.font = '8px "Press Start 2P", monospace'; g.textAlign = "center"; g.fillStyle = "#8c8aa8";
-      g.fillText(state === "open" ? "UNLOCKED" : `${GOAL} IN A ROW TO BREAK IT`, CX, 12);
+      g.fillStyle = "rgba(255,255,255,.45)"; g.font = `600 6px ${DISPLAY}`; g.textAlign = "center"; g.textBaseline = "middle";
+      if (state !== "open") g.fillText("TO GO", CX, CY + 18);
+      // sparks
+      sparks.forEach((p) => { g.globalAlpha = Math.max(0, p.l * 2); g.fillStyle = "#ffd23d"; g.beginPath(); g.arc(p.x, p.y, 1.3, 0, TAU); g.fill(); });
+      g.globalAlpha = 1;
+      g.font = `800 9px ${DISPLAY}`;
+      pops.forEach((p) => { g.globalAlpha = Math.min(1, p.l * 1.5); g.fillStyle = "#ffb15a"; g.fillText("+3 tickets", p.x, p.y - 14); });
+      g.globalAlpha = 1;
+      g.restore();
+      // banner
+      g.font = `600 7.5px ${DISPLAY}`; g.textAlign = "center"; g.fillStyle = "rgba(255,255,255,.55)";
+      g.fillText(state === "open" ? "Unlocked" : `${GOAL} in a row to break it`, CX, 16);
     }
     function loop(now) {
       const dt = Math.min(0.05, (now - (last || now)) / 1000); last = now;
